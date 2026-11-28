@@ -1,5 +1,6 @@
 // Dress-up game. Portrait 170x320.
-//   LEFT tap   = next category (skin, hair, eyes, colour, brows, mouth, makeup, top, bottom, shoes, head, bling)
+//   LEFT tap   = next category (skin, hair, eyes, colour, brows, mouth, makeup, top, bottom, shoes, head,
+//                bling, back)
 //   RIGHT tap  = next item in that category (the picker scrolls)
 //   hold RIGHT = save the outfit -> curtain closes, opens on the reveal
 // Art comes from art/make_art.py -> src/apps/dressup_art.h
@@ -10,11 +11,13 @@
 #include "dressup_art.h"
 
 namespace {
-enum Cat { SKIN, HAIR, EYE_SHAPE, EYE_COLOR, BROW_STYLE, MOUTH, MAKEUP, TOP, BOTTOM, SHOE, HEAD, BLING, CATEGORIES };  // same order as art CATS
+enum Cat { SKIN, HAIR, EYE_SHAPE, EYE_COLOR, BROW_STYLE, MOUTH, MAKEUP, TOP, BOTTOM, SHOE, HEAD, BLING, BACK, CATEGORIES };  // same order as art CATS
 constexpr uint32_t CLOSE_MS = 600, PAUSE_MS = 350, OPEN_MS = 800, FRAME_MS = 30;
 constexpr uint32_t IDLE_FRAME_MS = 70;                       // room animation redraw
 constexpr uint32_t SHINE_STEP_MS = 70, DRAPE_STEP_MS = 260;  // shine speed, curtain sway speed
 constexpr int SHINE_PAUSE_STEPS = 45;                          // ~3 s between shines
+constexpr uint32_t WING_STEP_MS = 150, SPARKLE_STEP_MS = 110;  // wing flap, ending sparkle twinkle
+constexpr uint32_t SAVED_PILL_MS = 2000;                       // "outfit saved!" shows for 2 s
 constexpr int VISIBLE = 4;  // picker boxes on screen
 
 enum class Mode : uint8_t { Dress, Closing, Pause, Opening, Reveal };
@@ -25,8 +28,15 @@ Mode mode = Mode::Dress;
 uint32_t modeStart = 0, lastFrame = 0;
 bool ready = false;
 
-// Layer order: shoes, accessories and bags always sit on top of clothes.
+int pingPong(uint32_t stepMs, int frames) {
+  const int cycle = 2 * frames - 2;
+  int f = (millis() / stepMs) % cycle;
+  return f >= frames ? cycle - f : f;
+}
+
+// Layer order: wings behind everything; shoes, accessories and bags on top of clothes.
 void drawGirl() {
+  gfx::blit(*BACKS[outfit[BACK] * N_WING + pingPong(WING_STEP_MS, N_WING)]);   // wings flap
   gfx::blit(*HAIR_BACKS[outfit[HAIR]]);
   gfx::blit(*BODYS[outfit[SKIN]]);
   gfx::blit(*EYES[outfit[EYE_COLOR] * EYE_SHAPES + outfit[EYE_SHAPE]]);  // open / wink / happy, in any colour
@@ -72,9 +82,7 @@ void drawRoom(bool reveal) {
   gfx::blit(reveal ? BG_REVEAL : BG_DRESS);
   const int shineStep = (now / SHINE_STEP_MS) % (N_SHINE + SHINE_PAUSE_STEPS);
   if (shineStep < N_SHINE) gfx::blit(*SHINES[shineStep]);
-  const int cycle = 2 * N_DRAPE - 2;
-  int f = (now / DRAPE_STEP_MS) % cycle;
-  if (f >= N_DRAPE) f = cycle - f;
+  const int f = pingPong(DRAPE_STEP_MS, N_DRAPE);
   gfx::blit(*DRAPE_LS[f]);
   gfx::blit(*DRAPE_RS[f]);
   gfx::blit(VALANCE);
@@ -89,10 +97,14 @@ void render() {
     case Mode::Dress: drawPicker(); break;
     case Mode::Closing: drawCurtain(min(1.0f, age / float(CLOSE_MS))); break;
     case Mode::Pause: drawCurtain(1); break;
-    case Mode::Opening: drawCurtain(1 - min(1.0f, age / float(OPEN_MS))); break;
+    case Mode::Opening:
+      gfx::blit(*SPARKLES[(millis() / SPARKLE_STEP_MS) % N_SPARKLE]);
+      drawCurtain(1 - min(1.0f, age / float(OPEN_MS)));
+      break;
     case Mode::Reveal:
+      gfx::blit(*SPARKLES[(millis() / SPARKLE_STEP_MS) % N_SPARKLE]);   // twinkling sparkles
       drawCurtain(0);
-      gfx::blit(SAVED_PILL);
+      if (age < SAVED_PILL_MS) gfx::blit(SAVED_PILL);
       break;
   }
   gfx::push();
@@ -106,14 +118,14 @@ void setMode(Mode m) {
 void saveOutfit() {
   Preferences p;
   p.begin("dressup", false);
-  p.putBytes("outfit12", outfit, sizeof(outfit));
+  p.putBytes("outfit13", outfit, sizeof(outfit));
   p.end();
 }
 
 void loadOutfit() {
   Preferences p;
   p.begin("dressup", true);
-  if (p.getBytesLength("outfit12") == sizeof(outfit)) p.getBytes("outfit12", outfit, sizeof(outfit));
+  if (p.getBytesLength("outfit13") == sizeof(outfit)) p.getBytes("outfit13", outfit, sizeof(outfit));
   p.end();
   for (int c = 0; c < CATEGORIES; ++c)
     if (outfit[c] >= ITEM_COUNT[c]) outfit[c] = 0;
