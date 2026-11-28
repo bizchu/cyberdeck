@@ -9,7 +9,7 @@ namespace {
 int selected = 0;
 bool ready = false;
 
-int pillY(int i) { return 80 + i * 48; }
+int pillY(int i) { return 104 + i * 50; }
 
 void render() {
   gfx::blit(HOME_BG);
