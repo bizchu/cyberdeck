@@ -10,3 +10,4 @@ credentials.h
 __pycache__/
 *.pyc
 
+art/out/

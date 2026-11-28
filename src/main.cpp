@@ -5,6 +5,8 @@
 #include <WebServer.h>
 #include <WiFi.h>
 
+#include "app.h"
+
 // Verified LILYGO T-Display-S3 standard non-touch pin mapping.
 constexpr int LCD_POWER = 15;
 constexpr int LCD_BACKLIGHT = 38;
@@ -32,6 +34,7 @@ bool networkStarted = false;
 bool connectionPending = false;
 bool connectedScreenDrawn = false;
 uint32_t connectStartedAt = 0;
+bool wifiScreenVisible = false;  // Wi-Fi screens only draw while the Wi-Fi app is open
 
 void drawCenteredText(const char *text, uint8_t size, int centerY, uint16_t color) {
   display->setTextSize(size);
@@ -50,6 +53,7 @@ void drawHelloScreen() {
 }
 
 void drawSetupScreen(const char *message = nullptr) {
+  if (!wifiScreenVisible) return;
   display->fillScreen(BLACK);
   drawCenteredText("Wi-Fi Setup", 3, 20, WHITE);
   drawCenteredText("Connect to:", 1, 51, WHITE);
@@ -61,6 +65,7 @@ void drawSetupScreen(const char *message = nullptr) {
 }
 
 void drawConnectedScreen() {
+  if (!wifiScreenVisible) return;
   display->fillScreen(BLACK);
   drawCenteredText("Wi-Fi Connected", 3, 40,
                    display->color565(130, 235, 160));
@@ -188,6 +193,73 @@ void startNetwork() {
   if (!savedSsid.isEmpty()) beginStationConnection();
 }
 
+// ---------------------------------------------------------------- Wi-Fi app
+// Shows the same Wi-Fi setup / connected screens as before, in landscape.
+void wifiEnter() {
+  display->setRotation(1);
+  wifiScreenVisible = true;
+  if (WiFi.status() == WL_CONNECTED) {
+    connectedScreenDrawn = true;
+    drawConnectedScreen();
+  } else {
+    drawSetupScreen(connectionPending ? "Connecting..." : "hold L = home");
+  }
+}
+void wifiUpdate(Btn) {}
+void wifiLeave() { wifiScreenVisible = false; }
+extern const App WIFI_APP = {"wi-fi", wifiEnter, wifiUpdate, wifiLeave};
+
+// ---------------------------------------------------------------- app switching
+extern const App HOME_APP;
+const App *currentApp = nullptr;
+
+void openApp(int index) {
+  if (currentApp) currentApp->leave();
+  currentApp = (index >= 0 && index < APP_COUNT) ? APPS[index] : &HOME_APP;
+  Serial.print(F("[app] open: "));
+  Serial.println(currentApp->name);
+  currentApp->enter();
+}
+
+// ---------------------------------------------------------------- buttons
+// Debounced, non-blocking. Short press = tap (on release), long press = hold.
+constexpr uint32_t DEBOUNCE_MS = 25;
+constexpr uint32_t HOLD_MS = 700;
+
+struct Button {
+  int pin;
+  Btn tap, hold;
+  bool down = false, holdFired = false, lastRaw = false;
+  uint32_t rawChangedAt = 0, pressedAt = 0;
+
+  Button(int p, Btn t, Btn h) : pin(p), tap(t), hold(h) {}
+
+  Btn poll() {
+    const bool raw = digitalRead(pin) == LOW;  // active-low
+    const uint32_t now = millis();
+    if (raw != lastRaw) {
+      lastRaw = raw;
+      rawChangedAt = now;
+    }
+    if (now - rawChangedAt < DEBOUNCE_MS) return Btn::None;
+    if (raw && !down) {
+      down = true;
+      holdFired = false;
+      pressedAt = now;
+    } else if (!raw && down) {
+      down = false;
+      if (!holdFired) return tap;
+    } else if (down && !holdFired && now - pressedAt >= HOLD_MS) {
+      holdFired = true;
+      return hold;
+    }
+    return Btn::None;
+  }
+};
+
+Button leftButton{LEFT_BUTTON, Btn::LeftTap, Btn::LeftHold};
+Button rightButton{RIGHT_BUTTON, Btn::RightTap, Btn::RightHold};
+
 void setup() {
   Serial.begin(115200);
   pinMode(LCD_POWER, OUTPUT);
@@ -204,8 +276,23 @@ void setup() {
 }
 
 void loop() {
-  if (!networkStarted && millis() >= HELLO_DURATION_MS) startNetwork();
+  if (!networkStarted && millis() >= HELLO_DURATION_MS) {
+    startNetwork();
+    // No saved Wi-Fi yet? Show the Wi-Fi setup screen. Otherwise go to the home menu.
+    int wifiIndex = -1;
+    for (int i = 0; i < APP_COUNT; ++i)
+      if (APPS[i] == &WIFI_APP) wifiIndex = i;
+    openApp(savedSsid.isEmpty() ? wifiIndex : -1);
+  }
   if (!networkStarted) return;
+
+  Btn b = leftButton.poll();
+  if (b == Btn::None) b = rightButton.poll();
+  if (b == Btn::LeftHold && currentApp != &HOME_APP) {
+    openApp(-1);  // hold LEFT anywhere = back to home
+  } else if (currentApp) {
+    currentApp->update(b);
+  }
 
   dnsServer.processNextRequest();
   webServer.handleClient();
