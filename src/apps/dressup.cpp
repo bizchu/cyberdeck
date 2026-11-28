@@ -12,6 +12,9 @@
 namespace {
 enum Cat { SKIN, HAIR, EYE_SHAPE, EYE_COLOR, BROW_STYLE, MOUTH, MAKEUP, TOP, BOTTOM, SHOE, HEAD, BLING, CATEGORIES };  // same order as art CATS
 constexpr uint32_t CLOSE_MS = 600, PAUSE_MS = 350, OPEN_MS = 800, FRAME_MS = 30;
+constexpr uint32_t IDLE_FRAME_MS = 70;                       // room animation redraw
+constexpr uint32_t SHINE_STEP_MS = 70, DRAPE_STEP_MS = 260;  // shine speed, curtain sway speed
+constexpr int SHINE_PAUSE_STEPS = 45;                          // ~3 s between shines
 constexpr int VISIBLE = 4;  // picker boxes on screen
 
 enum class Mode : uint8_t { Dress, Closing, Pause, Opening, Reveal };
@@ -62,10 +65,25 @@ void drawCurtain(float closed) {  // 0 = open, 1 = fully closed
   gfx::blit(VALANCE);
 }
 
+// The room is alive: a shine sweeps across the mirror now and then, and the side
+// curtains sway back and forth (ping-pong through the drape frames).
+void drawRoom(bool reveal) {
+  const uint32_t now = millis();
+  gfx::blit(reveal ? BG_REVEAL : BG_DRESS);
+  const int shineStep = (now / SHINE_STEP_MS) % (N_SHINE + SHINE_PAUSE_STEPS);
+  if (shineStep < N_SHINE) gfx::blit(*SHINES[shineStep]);
+  const int cycle = 2 * N_DRAPE - 2;
+  int f = (now / DRAPE_STEP_MS) % cycle;
+  if (f >= N_DRAPE) f = cycle - f;
+  gfx::blit(*DRAPE_LS[f]);
+  gfx::blit(*DRAPE_RS[f]);
+  gfx::blit(VALANCE);
+}
+
 void render() {
   const uint32_t age = millis() - modeStart;
   const bool reveal = mode == Mode::Opening || mode == Mode::Reveal;
-  gfx::blit(reveal ? BG_REVEAL : BG_DRESS);
+  drawRoom(reveal);
   drawGirl();
   switch (mode) {
     case Mode::Dress: drawPicker(); break;
@@ -152,8 +170,10 @@ void update(Btn b) {
       }
       break;
   }
-  const bool animating = mode == Mode::Closing || mode == Mode::Pause || mode == Mode::Opening;
-  if (animating && millis() - lastFrame >= FRAME_MS) {
+  // Redraw fast during the curtain sequence, and a bit slower otherwise so the
+  // mirror shine and swaying curtains keep moving.
+  const bool curtainMoving = mode == Mode::Closing || mode == Mode::Pause || mode == Mode::Opening;
+  if (millis() - lastFrame >= (curtainMoving ? FRAME_MS : IDLE_FRAME_MS)) {
     lastFrame = millis();
     render();
   }

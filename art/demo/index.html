@@ -97,13 +97,22 @@ function curtain(c) {
   }
   blit('VALANCE');
 }
+function drawRoom(reveal) {
+  const now = performance.now();
+  blit(reveal ? 'BG_REVEAL' : 'BG_DRESS');
+  const st = Math.floor(now / 70) % (A.nShine + 45);
+  if (st < A.nShine) blit('SHINE_' + st);
+  const cyc = 2 * A.nDrape - 2;
+  let f = Math.floor(now / 260) % cyc; if (f >= A.nDrape) f = cyc - f;
+  blit('DRAPE_L_' + f); blit('DRAPE_R_' + f); blit('VALANCE');
+}
 function drawDress() {
   const age = performance.now() - modeStart;
   if (mode === 'closing' && age >= CLOSE) setMode('pause');
   else if (mode === 'pause' && age >= PAUSE) setMode('opening');
   else if (mode === 'opening' && age >= OPEN) setMode('reveal');
   const a2 = performance.now() - modeStart;
-  blit(mode === 'opening' || mode === 'reveal' ? 'BG_REVEAL' : 'BG_DRESS');
+  drawRoom(mode === 'opening' || mode === 'reveal');
   girl();
   if (mode === 'dress') picker();
   if (mode === 'closing') curtain(Math.min(1, a2 / CLOSE));
