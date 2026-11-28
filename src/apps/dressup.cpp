@@ -51,7 +51,6 @@ void drawPicker() {
   }
   if (first > 0) gfx::blitAt(ARROW_L, 0, PICK_Y + 13);
   if (first + VISIBLE < count) gfx::blitAt(ARROW_R, 164, PICK_Y + 13);
-  gfx::blit(UI_FOOTER);
 }
 
 void drawCurtain(float closed) {  // 0 = open, 1 = fully closed

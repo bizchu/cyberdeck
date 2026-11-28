@@ -87,7 +87,6 @@ function picker() {
   }
   if (first > 0) blitAt('ARROW_L', 0, A.pickY + 13);
   if (first + 4 < count) blitAt('ARROW_R', 164, A.pickY + 13);
-  blit('UI_FOOTER');
 }
 function curtain(c) {
   const w = Math.max(0, Math.min(85, Math.floor(85 * c)));

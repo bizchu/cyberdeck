@@ -813,7 +813,7 @@ def arch(x0, x1, top, bottom=320):
             (x1 - 6, top + 24), (x1, top + 60), (x1, bottom)]
 
 
-def mirror_room(title_text=None):
+def mirror_room(title_text=None, sparkles=False):
     """Dressing room: pink wall, striped curtains, arched mirror, orange stage."""
     im = Image.new("RGBA", (W * S, H * S), (240, 136, 164, 255))
     d = ImageDraw.Draw(im)
@@ -834,9 +834,10 @@ def mirror_room(title_text=None):
     d.rounded_rectangle((0, 294 * S, W * S, H * S + 40), radius=8 * S, fill=(242, 172, 72), outline=LINE,
                         width=round(1.2 * S))
     part(d, ell(85, 296, 62, 7, 16), (234, 150, 54), 1.0)
-    if title_text:
-        for x, y, r in ((24, 60, 4), (146, 64, 5), (34, 268, 3), (136, 252, 4)):
+    if sparkles or title_text:
+        for x, y, r in ((24, 60, 4), (146, 64, 5), (34, 268, 3), (136, 252, 4), (60, 50, 3), (112, 44, 3.5)):
             sparkle4(d, x, y, r, WHITE)
+    if title_text:
         title(d, 85, 50, title_text, 30, sw=1.8)
     return down(im)
 
@@ -846,7 +847,7 @@ def bg_dress():
 
 
 def bg_reveal():
-    return mirror_room("so cute!")
+    return mirror_room(sparkles=True)
 
 
 def swirl(d, x, y, s, c, flip=1):
@@ -980,7 +981,6 @@ def home_bg():
         pink_star(d, x, yy, r)
     for x, yy, r in ((22, 292, 5), (148, 282, 6), (86, 296, 3.5), (12, 240, 3), (160, 230, 4)):
         pink_star(d, x, yy, r)
-    d.text((85 * S, 312 * S), "L: move   R: open   hold L: home", font=font(10), anchor="mm", fill=MAG_DARK)
     return down(im)
 
 
@@ -1073,7 +1073,6 @@ def main():
             s.alpha_composite(arrL, (0, PICK_Y + 13))
         if off + 4 < len(thumbs[cat]):
             s.alpha_composite(arrR, (164, PICK_Y + 13))
-        s.alpha_composite(foot)
         return s
 
     panels = [("eyes", dress_screen((0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1), 2, 1)),
