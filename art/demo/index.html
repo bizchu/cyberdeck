@@ -55,8 +55,8 @@ const blitAt = (n, x, y) => { if (A.sprites[n]) ctx.drawImage(img[n], x, y); };
 
 // ---- app state (mirrors the firmware)
 let app = 'home', sel = 0, cat = 0, mode = 'dress', modeStart = 0;
-const outfit = [0, 0, 0, 0, 0, 0];
-try { const s = JSON.parse(localStorage.getItem('deck-outfit')); if (s && s.length === 6) s.forEach((v, i) => outfit[i] = v); } catch (e) {}
+const outfit = A.cats.map(() => 0);   // same order as A.cats
+try { const s = JSON.parse(localStorage.getItem('deck-outfit11')); if (s && s.length === outfit.length) s.forEach((v, i) => outfit[i] = v); } catch (e) {}
 const CLOSE = 600, PAUSE = 350, OPEN = 800;
 
 function drawHome() {
@@ -71,9 +71,10 @@ function drawWifi() {
   ctx.fillText('real deck)', 85, 184); ctx.fillText('hold L = home', 85, 214);
 }
 function girl() {
-  const o = outfit;
-  ['HAIR_BACK_' + o[0], 'BODY', 'BOTTOM_' + o[2], 'TOP_' + o[1], 'SHOES_' + o[3], 'HAIR_FRONT_' + o[0],
-   'HEAD_' + o[4], 'BLING_' + o[5]].forEach(n => blit(n));
+  const o = Object.fromEntries(A.cats.map((c, i) => [c, outfit[i]]));
+  ['HAIR_BACK_' + o.hair, 'BODY_' + o.skin, 'EYE_' + (o.eyes * A.eyeShapes + A.exprEye[o.face]),
+   'BROW_' + o.brows, 'MOUTH_' + o.face, 'MAKEUP_' + o.makeup, 'BOTTOM_' + o.bottom, 'TOP_' + o.top,
+   'SHOES_' + o.shoes, 'HAIR_FRONT_' + o.hair, 'HEAD_' + o.head, 'BLING_' + o.bling].forEach(n => blit(n));
 }
 function picker() {
   blit('HEADER_' + cat);

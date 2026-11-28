@@ -1,5 +1,5 @@
 // Dress-up game. Portrait 170x320.
-//   LEFT tap   = next category (hair, top, bottom, shoes, head, bling)
+//   LEFT tap   = next category (skin, hair, eyes, brows, face, makeup, top, bottom, shoes, head, bling)
 //   RIGHT tap  = next item in that category (the picker scrolls)
 //   hold RIGHT = save the outfit -> curtain closes, opens on the reveal
 // Art comes from art/make_art.py -> src/apps/dressup_art.h
@@ -10,14 +10,14 @@
 #include "dressup_art.h"
 
 namespace {
-enum Cat { HAIR, TOP, BOTTOM, SHOE, HEAD, BLING, CATEGORIES };
+enum Cat { SKIN, HAIR, EYE_COLOR, BROW_STYLE, FACE, MAKEUP, TOP, BOTTOM, SHOE, HEAD, BLING, CATEGORIES };  // same order as art CATS
 constexpr uint32_t CLOSE_MS = 600, PAUSE_MS = 350, OPEN_MS = 800, FRAME_MS = 30;
 constexpr int VISIBLE = 4;  // picker boxes on screen
 
 enum class Mode : uint8_t { Dress, Closing, Pause, Opening, Reveal };
 
 int category = 0;
-uint8_t outfit[CATEGORIES] = {0, 0, 0, 0, 0, 0};
+uint8_t outfit[CATEGORIES] = {};
 Mode mode = Mode::Dress;
 uint32_t modeStart = 0, lastFrame = 0;
 bool ready = false;
@@ -25,7 +25,11 @@ bool ready = false;
 // Layer order: shoes, accessories and bags always sit on top of clothes.
 void drawGirl() {
   gfx::blit(*HAIR_BACKS[outfit[HAIR]]);
-  gfx::blit(BODY);
+  gfx::blit(*BODYS[outfit[SKIN]]);
+  gfx::blit(*EYES[outfit[EYE_COLOR] * EYE_SHAPES + EXPR_EYE[outfit[FACE]]]);  // expression picks open/wink/closed
+  gfx::blit(*BROWS[outfit[BROW_STYLE]]);
+  gfx::blit(*MOUTHS[outfit[FACE]]);
+  gfx::blit(*MAKEUPS[outfit[MAKEUP]]);
   gfx::blit(*BOTTOMS[outfit[BOTTOM]]);
   gfx::blit(*TOPS[outfit[TOP]]);
   gfx::blit(*SHOESS[outfit[SHOE]]);
@@ -85,14 +89,14 @@ void setMode(Mode m) {
 void saveOutfit() {
   Preferences p;
   p.begin("dressup", false);
-  p.putBytes("outfit6", outfit, sizeof(outfit));
+  p.putBytes("outfit11", outfit, sizeof(outfit));
   p.end();
 }
 
 void loadOutfit() {
   Preferences p;
   p.begin("dressup", true);
-  if (p.getBytesLength("outfit6") == sizeof(outfit)) p.getBytes("outfit6", outfit, sizeof(outfit));
+  if (p.getBytesLength("outfit11") == sizeof(outfit)) p.getBytes("outfit11", outfit, sizeof(outfit));
   p.end();
   for (int c = 0; c < CATEGORIES; ++c)
     if (outfit[c] >= ITEM_COUNT[c]) outfit[c] = 0;

@@ -22,7 +22,7 @@ OUT.mkdir(exist_ok=True)
 FONT = str(HERE / "fonts" / "Chewy-Regular.ttf")   # label font (Google Fonts, Apache 2.0)
 SWASH = str(HERE / "fonts" / "SansitaSwashed[wght].ttf")  # swirly title font (Google Fonts, OFL)
 
-LINE = (84, 46, 38)            # dark brown ink
+LINE = (80, 40, 34)            # dark brown ink
 SKIN = (255, 228, 204)
 BLUSH = (255, 170, 176)
 WHITE = (255, 255, 255)
@@ -127,8 +127,8 @@ def gingham(c, step=4):
     return f
 
 
-def finish(im, lw=1.4, sq=False):
-    """Trace one even outline around the whole silhouette, then shrink."""
+def finish(im, lw=1.35, sq=False):
+    """Flat colors with one bold, even outline around the whole silhouette."""
     if sq:
         im = squeeze(im)
     a = im.split()[3].point(lambda v: 255 if v > 0 else 0)
@@ -195,11 +195,12 @@ L_ARM, L_HAND = ((73, 156), (61, 198)), (59, 204)
 R_ARM, R_HAND = ((97, 156), (109, 198)), (111, 204)
 L_LEG, R_LEG = ((80, 196), (78, 282)), ((90, 196), (92, 282))
 
-
 SQ = 0.8   # body + clothes are drawn wide, then squeezed to 80% width = slim figure
-
-HEAD = [(85, 82), (101, 84), (112, 94), (116, 110), (114, 125), (106, 137), (95, 145), (85, 148.5), (75, 145),
-        (64, 137), (56, 125), (54, 110), (58, 94), (69, 84)]
+SKINS = [("fair", (255, 234, 218)), ("light", (255, 218, 190)), ("tan", (234, 184, 142)),
+         ("brown", (186, 128, 88)), ("deep", (124, 80, 54))]
+HEAD = [(85, 85), (103, 87), (115, 97), (120, 112), (118, 127), (110, 138), (97, 144.5), (85, 146), (73, 144.5),
+        (60, 138), (52, 127), (50, 112), (55, 97), (67, 87)]
+EYE_Y = 124
 
 
 def squeeze(im):
@@ -209,132 +210,281 @@ def squeeze(im):
     return out
 
 
-def body():
+def body(skin):
+    sk = SKINS[skin][1]
     im, d = canvas()
     for a, b in (L_ARM, R_ARM):
-        fill(d, capsule(a, b, 5.6), SKIN)
-    fill(d, ell(L_HAND[0] + 1, L_HAND[1] - 1, 4.4, 4.2), SKIN)
-    fill(d, ell(R_HAND[0] - 1, R_HAND[1] - 1, 4.4, 4.2), SKIN)
+        fill(d, capsule(a, b, 5.6), sk)
+    fill(d, ell(L_HAND[0] + 1, L_HAND[1] - 1, 4.4, 4.2), sk)
+    fill(d, ell(R_HAND[0] - 1, R_HAND[1] - 1, 4.4, 4.2), sk)
     for a, b in (L_LEG, R_LEG):
-        fill(d, capsule(a, b, 7.6), SKIN)
-    fill(d, ell(77, 285, 5.4, 3.2), SKIN)
-    fill(d, ell(93, 285, 5.4, 3.2), SKIN)
-    fill(d, [(74, 151), (96, 151), (100, 160), (95, 180), (93, 186), (98, 200), (72, 200), (77, 186), (75, 180), (70, 160)], SKIN)
-    d.rectangle((81 * S, 138 * S, 89 * S, 153 * S), fill=SKIN)
+        fill(d, capsule(a, b, 7.6), sk)
+    fill(d, ell(77, 285, 5.4, 3.2), sk)
+    fill(d, ell(93, 285, 5.4, 3.2), sk)
+    fill(d, [(74, 151), (96, 151), (100, 160), (95, 180), (93, 186), (98, 200), (72, 200), (77, 186), (75, 180),
+             (70, 160)], sk)
+    d.rectangle((81 * S, 138 * S, 89 * S, 153 * S), fill=sk)
     part(d, [(75, 162), (95, 162), (96, 188), (74, 188)], WHITE)
     part(d, [(72, 190), (98, 190), (99, 204), (86, 206), (84, 206), (71, 204)], (255, 226, 238))
-    b_img = finish(squeeze(im))
-    h_img = head_layer()
-    b_img.alpha_composite(h_img)
-    return b_img
+    out = finish(squeeze(im))
+    out.alpha_composite(head_layer(sk))
+    return out
 
 
-def head_layer():
+def head_layer(sk):
     im, d = canvas()
-    fill(d, HEAD, SKIN)
-    face(d)
+    fill(d, HEAD, sk)
+    im = Image.alpha_composite(im, soft_blush((255, 170, 170), 0.7))
+    dot(ImageDraw.Draw(im), 85, 133.5, 0.75, LINE)
     return finish(im)
 
 
-def face(d):
-    for cx, o in ((73, -1), (97, 1)):      # o = direction of the outer corner
-        fill(d, [(cx - 6 * o, 120.5), (cx - 2.5 * o, 116.2), (cx + 3 * o, 115.8), (cx + 6.5 * o, 119),
-                 (cx + 4.5 * o, 125.5), (cx, 127.4), (cx - 4.5 * o, 125.8)], WHITE)
-        d.ellipse(((cx - 4.3) * S, 115.4 * S, (cx + 4.3) * S, 128 * S), fill=(156, 96, 66))
-        d.chord(((cx - 4.3) * S, 115.4 * S, (cx + 4.3) * S, 128 * S), 180, 360, fill=(98, 56, 40))
-        d.ellipse(((cx - 2.1) * S, 118.6 * S, (cx + 2.1) * S, 125.4 * S), fill=(56, 28, 22))
-        stroke(d, [(cx - 2.4, 126), (cx, 126.8), (cx + 2.4, 126)], (226, 176, 132), 0.8)
-        dot(d, cx - 1.7, 119.2, 1.7, WHITE)
-        dot(d, cx + 2.1, 124.6, 0.8, WHITE)
-        stroke(d, [(cx - 6.4 * o, 120.2), (cx - 2.2 * o, 115.9), (cx + 3 * o, 115.3), (cx + 7 * o, 118)], LINE, 1.6)
-        stroke(d, [(cx + 6.2 * o, 117.4), (cx + 9 * o, 115)], LINE, 1.0)
-        stroke(d, [(cx + 2 * o, 127.8), (cx + 5.4 * o, 125.8)], (150, 92, 80), 0.7)
-        stroke(d, [(cx - 4 * o, 108.5), (cx + 1 * o, 107.4), (cx + 5 * o, 108.4)], (150, 96, 80), 0.8)
-    d.ellipse((62.5 * S, 129 * S, 70.5 * S, 133 * S), fill=(255, 184, 188))
-    d.ellipse((99.5 * S, 129 * S, 107.5 * S, 133 * S), fill=(255, 184, 188))
-    stroke(d, [(85.8, 130.6), (85.1, 132.8)], (214, 146, 124), 0.8)
-    stroke(d, [(82.4, 137.2), (85, 138.6), (87.6, 137.2)], (176, 72, 72), 0.9)
+def soft_blush(color, strength, rx=5.4, ry=4.6, blur=2.0):
+    """Gradient blush: a solid oval, blurred so it fades out at the edges."""
+    im = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for cx in (59.5, 110.5):
+        d.ellipse(((cx - rx) * S, (137.5 - ry) * S, (cx + rx) * S, (137.5 + ry) * S),
+                  fill=color + (int(255 * strength),))
+    return im.convert("RGBa").filter(ImageFilter.GaussianBlur(blur * S)).convert("RGBA")  # premultiplied: no dark halo
+
+
+def mix(c1, c2, t):
+    return tuple(int(a + (b - a) * t) for a, b in zip(c1, c2))
+
+
+# ---------------------------------------------------------------- eyes, brows, expressions
+EYE_COLORS = [("brown", (150, 92, 60)), ("blue", (64, 136, 226)), ("green", (64, 168, 108)),
+              ("violet", (148, 98, 222)), ("pink", (236, 98, 160)), ("honey", (214, 150, 44)),
+              ("grey", (110, 120, 142))]
+EYE_SHAPES = ["open", "wink", "closed"]
+
+
+def open_eye(im, d, cx, o, col):
+    """Big dark oval eye, bold rim, white crescent shine, two little curled lashes."""
+    y = EYE_Y
+    rx, ry = 6.3, 8.2
+    d.ellipse(((cx - rx - 1.2) * S, (y - ry - 1.2) * S, (cx + rx + 1.2) * S, (y + ry + 1.2) * S), fill=LINE)
+    x0, y0, x1, y1 = round((cx - rx) * S), round((y - ry) * S), round((cx + rx) * S), round((y + ry) * S)
+    g = Image.new("RGBA", (x1 - x0, y1 - y0))
+    gd = ImageDraw.Draw(g)
+    top, bottom = mix(col, (20, 10, 8), 0.72), mix(col, (20, 10, 8), 0.25)
+    for yy in range(g.height):
+        gd.line((0, yy, g.width, yy), fill=mix(top, bottom, yy / (g.height - 1)) + (255,))
+    mask = Image.new("L", g.size, 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, g.width - 1, g.height - 1), fill=255)
+    # crescent shine on the lower-left inner edge
+    md = ImageDraw.Draw(g)
+    md.ellipse((0.9 * S, 1.4 * S, g.width - 2.6 * S, g.height - 0.9 * S), fill=(255, 255, 255, 255))
+    for yy in range(g.height):
+        pass
+    inner = Image.new("RGBA", g.size, (0, 0, 0, 0))
+    idr = ImageDraw.Draw(inner)
+    for yy in range(g.height):
+        idr.line((0, yy, g.width, yy), fill=mix(top, bottom, yy / (g.height - 1)) + (255,))
+    imask = Image.new("L", g.size, 0)
+    ImageDraw.Draw(imask).ellipse((2.0 * S, 0, g.width + 0.6 * S, g.height - 2.0 * S), fill=255)
+    g.paste(inner, (0, 0), imask)
+    im.paste(g, (x0, y0), mask)
+    dot(d, cx + 2.4, y - 4.2, 1.1, (255, 255, 255))
+    for lx in (-2.2, 2.2):
+        stroke(d, [(cx + lx, y - ry - 0.6), (cx + lx * 1.25, y - ry - 2.6), (cx + lx * 1.05, y - ry - 3.6)], LINE, 1.1)
+
+
+def closed_eye(d, cx, o):
+    y = EYE_Y
+    stroke(d, [(cx - 6.4, y + 1.5), (cx, y - 4), (cx + 6.4, y + 1.5)], LINE, 1.8)
+    for lx in (-2.2, 2.2):
+        stroke(d, [(cx + lx, y - 3.6), (cx + lx * 1.25, y - 5.8), (cx + lx * 1.05, y - 6.8)], LINE, 1.0)
+
+
+def eyes(ci, shape):
+    im, d = canvas()
+    col = EYE_COLORS[ci][1]
+    for cx, o in ((69, -1), (101, 1)):
+        if shape == 2 or (shape == 1 and o == 1):
+            closed_eye(d, cx, o)
+        else:
+            open_eye(im, d, cx, o, col)
+    return down(im)
+
+
+BROWS = ["soft", "arched", "straight", "worried", "dots", "bold", "none"]
+BROW_C = (122, 76, 58)
+
+
+def brows(i):
+    if BROWS[i] == "none":
+        return None
+    im, d = canvas()
+    for cx, o in ((69, -1), (101, 1)):
+        inner, outer = cx - 4 * o, cx + 5 * o
+        y = 110.5
+        if i == 0:
+            stroke(d, [(inner, y + 0.6), (cx, y - 0.6), (outer, y + 0.4)], BROW_C, 0.9)
+        if i == 1:
+            stroke(d, [(inner, y + 1), (cx - 0.5 * o, y - 1.8), (outer, y + 0.8)], BROW_C, 1.0)
+        if i == 2:
+            stroke(d, [(inner, y), (outer, y + 0.4)], BROW_C, 1.2)
+        if i == 3:
+            stroke(d, [(inner, y - 1.6), (cx, y - 0.2), (outer, y + 1.2)], BROW_C, 1.0)
+        if i == 4:
+            d.ellipse(((cx - o * 1 - 2.2) * S, (y - 1.4) * S, (cx - o * 1 + 2.2) * S, (y + 1.4) * S), fill=BROW_C)
+        if i == 5:
+            stroke(d, [(inner, y + 0.8), (cx, y - 0.8), (outer, y + 0.4)], BROW_C, 1.8)
+    return down(im)
+
+
+EXPRS = ["smile", "big smile", "wink", "happy", "surprised", "cat", "pout"]
+EXPR_EYE = [0, 0, 1, 2, 0, 0, 0]     # which eye shape each expression uses
+MOUTH_RED, TONGUE = (176, 64, 74), (255, 128, 150)
+
+
+def mouth(i):
+    im, d = canvas()
+    if i == 0:
+        stroke(d, [(82, 137.3), (85, 139.3), (88, 137.3)], (150, 70, 60), 1.0)
+    if i in (1, 3):
+        part(d, [(80.8, 136.4), (89.2, 136.4), (88, 139.6), (85, 141.2), (82, 139.6)], MOUTH_RED, 0.8)
+        fill(d, ell(85, 140, 2.4, 1.1, 10), TONGUE)
+    if i == 2:
+        stroke(d, [(81.5, 137.2), (85, 139.2), (88.5, 137.2)], (150, 70, 60), 1.0)
+        part(d, ell(87, 139.6, 1.6, 1.5, 10), TONGUE, 0.6)
+    if i == 4:
+        part(d, ell(85, 138.6, 1.7, 2.1, 10), MOUTH_RED, 0.7)
+    if i == 5:
+        stroke(d, [(81.4, 137), (83.2, 138.8), (85, 137.4), (86.8, 138.8), (88.6, 137)], (150, 70, 60), 0.9)
+    if i == 6:
+        part(d, ell(85, 138.2, 1.7, 1.3, 10), (255, 120, 150), 0.6)
+        stroke(d, [(84, 137.6), (86, 137.6)], (190, 80, 100), 0.4)
+    return down(im)
+
+
+# ---------------------------------------------------------------- makeup (drawn over the face, no outline)
+MAKEUPS = ["none", "long lashes", "glitter blush", "glossy lips", "freckles", "star sticker", "heart blush",
+           "pastel shadow"]
+
+
+def makeup(i):
+    if i == 0:
+        return None
+    im, d = canvas()
+    y = EYE_Y
+    for cx, o in ((69, -1), (101, 1)):
+        if i == 1:
+            for lx in (5.2, 6.6):
+                stroke(d, [(cx + lx * o, y - 6 + (lx - 5.2) * 2), (cx + (lx + 2.4) * o, y - 8.6 + (lx - 5.2) * 2.4)],
+                       LINE, 1.0)
+            for lx in (-2, 1, 4):
+                stroke(d, [(cx + lx * o, y + 9.2), (cx + lx * 1.2 * o, y + 11)], LINE, 0.7)
+        if i == 7:
+            d.chord(((cx - 7.5) * S, (y - 13.5) * S, (cx + 7.5) * S, (y - 4.5) * S), 180, 360, fill=(206, 170, 255))
+            dot(d, cx + 3 * o, y - 11, 0.6, WHITE)
+    if i == 2:
+        im = Image.alpha_composite(im, soft_blush((255, 96, 150), 0.95, 7, 4.2, 2.6))
+        d = ImageDraw.Draw(im)
+        for cx in (59.5, 110.5):
+            for dx, dy in ((-3, -1), (2, 1), (0, -2), (3, -2)):
+                dot(d, cx + dx, 137.5 + dy, 0.5, WHITE)
+    if i == 3:
+        part(d, [(81.6, 137.4), (85, 136.6), (88.4, 137.4), (85, 140.4)], (255, 96, 140), 0.6)
+        dot(d, 83.6, 137.7, 0.6, WHITE)
+    if i == 4:
+        for x, yy in ((58, 134), (61.5, 136.5), (56.5, 137.5), (109, 134), (112.5, 136.5), (114, 133.5), (82.5, 134.5),
+                      (87.5, 134.5)):
+            dot(d, x, yy, 0.6, (176, 104, 70))
+    if i == 5:
+        star(d, 111, 137, 3.4, (255, 220, 90), 0.6)
+        part(d, heart_pts(59, 137.5, 0.55), (255, 120, 170), 0.5)
+    if i == 6:
+        im = Image.alpha_composite(im, soft_blush((255, 120, 160), 0.6, 6, 3.6))
+        d = ImageDraw.Draw(im)
+        for cx in (59.5, 110.5):
+            part(d, heart_pts(cx, 137.5, 0.85), (255, 120, 160), 0.5)
+    if i == 7:
+        pass
+    return down(im)
 
 
 # ---------------------------------------------------------------- hair
-BANGS = [(50, 150), (47, 120), (53, 98), (68, 84), (88, 79), (108, 84), (121, 98), (125, 120), (122, 150),
-         (116, 146), (117, 120), (113, 104), (106, 100), (98, 98), (90, 101), (82, 98), (74, 101), (66, 99),
-         (59, 106), (57, 124), (56, 148)]
-HAIRS = [("honey waves", (255, 214, 110), (255, 242, 196), (226, 166, 60)),
-         ("choco curls", (156, 96, 66), (210, 156, 118), (108, 60, 42)),
-         ("lilac buns", (184, 150, 246), (232, 218, 255), (136, 104, 206)),
-         ("black braids", (58, 44, 52), (126, 108, 126), (26, 20, 26)),
-         ("pink tails", (255, 140, 186), (255, 214, 232), (222, 86, 140)),
-         ("curly bob", (88, 56, 46), (160, 116, 96), (54, 32, 26))]
+HAIRS = [("choco layers", (96, 54, 42), (150, 96, 76), (60, 30, 24), "curtain"),
+         ("mint waves", (150, 226, 196), (216, 248, 234), (90, 178, 142), "curtain"),
+         ("honey tails", (255, 210, 116), (255, 240, 200), (214, 160, 62), "blunt"),
+         ("pink buns", (255, 150, 190), (255, 216, 232), (222, 92, 142), "blunt"),
+         ("black bob", (52, 42, 54), (120, 104, 130), (20, 14, 22), "side"),
+         ("lilac side pony", (190, 162, 246), (236, 224, 255), (138, 108, 208), "curtain")]
+
+FRINGE = {
+    "blunt": [(46, 148), (44, 118), (50, 96), (64, 83), (85, 78), (106, 83), (120, 96), (126, 118), (124, 148),
+              (120, 158), (116, 144), (117, 124), (114, 108), (104, 109.5), (94, 108), (85, 109.5), (76, 108),
+              (66, 109.5), (56, 108), (53, 124), (54, 144), (50, 158)],
+    "side": [(46, 148), (44, 118), (50, 96), (64, 83), (85, 78), (106, 83), (120, 96), (126, 118), (124, 148),
+             (120, 158), (116, 144), (117, 122), (112, 104), (98, 101), (82, 104), (68, 111), (57, 116), (53, 128),
+             (54, 144), (50, 158)],
+    "curtain": [(46, 150), (44, 118), (50, 96), (64, 83), (85, 78), (106, 83), (120, 96), (126, 118), (124, 150),
+                (120, 162), (115.5, 146), (116, 126), (110, 110), (103, 104), (95, 100.5), (89.5, 95), (85, 91.5),
+                (80.5, 95), (75, 100.5), (67, 104), (60, 110), (54, 126), (54.5, 146), (50, 162)],
+}
 
 
-def curls(d, cx, cy, rx, ry, r, c, n=14):
-    for k in range(n):
-        a = 2 * math.pi * k / n
-        fill(d, ell(cx + rx * math.cos(a), cy + ry * math.sin(a), r, r, 10), c)
-    fill(d, ell(cx, cy, rx, ry, 16), c)
+def fringe(df, c, dk, hi, style):
+    fill(df, FRINGE[style], c)
+    if style == "curtain":
+        fill(df, [(89, 95), (97, 101), (101.5, 114), (95, 104.5)], c)        # pointy wisps by the part
+        fill(df, [(81, 95), (73, 101), (68.5, 114), (75, 104.5)], c)
+        stroke(df, [(85, 80.5), (85, 90.5)], dk, 0.9)
+        stroke(df, [(98, 86), (106, 96), (110, 108)], dk, 0.8)
+        stroke(df, [(72, 86), (64, 96), (60, 108)], dk, 0.8)
+    elif style == "blunt":
+        for x in (66, 85, 104):
+            stroke(df, [(x, 108.5), (x + 0.5, 100)], dk, 0.8)
+    else:
+        stroke(df, [(70, 109), (80, 98), (92, 92)], dk, 0.8)
+    stroke(df, [(50.5, 124), (50, 144)], dk, 0.8)
+    stroke(df, [(119.5, 124), (120, 144)], dk, 0.8)
 
 
 def hair(i):
-    _, c, hi, dk = HAIRS[i]
+    _, c, hi, dk, style = HAIRS[i]
     bi, db = canvas()
     fi, df = canvas()
-    if i == 0:
-        fill(db, [(50, 104), (120, 104), (130, 150), (126, 184), (132, 214), (118, 224), (108, 212),
-                  (97, 222), (85, 210), (73, 222), (62, 212), (52, 224), (38, 214), (44, 184), (40, 150)], c)
-        for x in (52, 118):
-            stroke(db, [(x, 160), (x + (4 if x < 85 else -4), 186), (x, 206)], dk, 1.0)
-        stroke(db, [(46, 150), (44, 172)], hi, 2.0)
+    if i == 0:      # long layered hair with pointy flicked ends
+        fill(db, [(48, 100), (122, 100), (128, 130), (132, 158), (125, 168), (134, 194), (124, 200), (131, 226),
+                  (115, 214), (108, 230), (98, 213), (85, 224), (72, 213), (62, 230), (55, 214), (39, 226), (46, 200),
+                  (36, 194), (45, 168), (38, 158), (42, 130)], c)
+        for x, sd in ((48, 1), (122, -1)):
+            stroke(db, [(x, 172), (x + 3 * sd, 192), (x + 1 * sd, 210)], dk, 0.8)
     if i == 1:
-        side = [(52, 104), (42, 130), (48, 146), (38, 162), (46, 180), (36, 196), (46, 214), (42, 230), (58, 232),
-                (64, 214)]
-        fill(db, side + [(85, 200)] + list(reversed(mirror(side))), c)
-        for y in (150, 178, 206):
-            stroke(db, [(46, y), (52, y + 6), (48, y + 12)], dk, 1.0)
-            stroke(db, [(124, y), (118, y + 6), (122, y + 12)], dk, 1.0)
+        fill(db, [(50, 100), (120, 100), (130, 140), (126, 170), (134, 196), (124, 214), (128, 228), (110, 226),
+                  (98, 218), (85, 224), (72, 218), (60, 226), (42, 228), (46, 214), (36, 196), (44, 170), (40, 140)], c)
+        for x, sd in ((46, 1), (124, -1)):
+            stroke(db, [(x, 150), (x + 4 * sd, 172), (x, 196), (x + 3 * sd, 214)], dk, 0.8)
     if i == 2:
-        fill(db, [(56, 120), (114, 120), (118, 150), (52, 150)], c)
-        for bx in (57, 113):
-            fill(df, ell(bx, 92, 12, 12), c)
-    if i == 3:
-        for bx in (54, 116):
-            for k in range(7):
-                part(df, ell(bx + (1 if k % 2 else -1), 152 + k * 10, 5.5, 6.2, 12), c, 1.1)
-                stroke(df, [(bx - 2, 149 + k * 10), (bx + 2, 153 + k * 10)], hi, 0.8)
-            part(df, ell(bx, 224, 3.6, 3, 10), (255, 120, 170), 1.0)
-            part(df, [(bx - 3, 228), (bx + 3, 228), (bx + 4, 238), (bx, 236), (bx - 4, 238)], c, 1.0)
-    if i == 4:
+        fill(db, ell(85, 114, 37, 34, 16), c)
         for side in (1, -1):
-            pts = [(56, 100), (44, 108), (36, 130), (44, 146), (34, 162), (42, 180), (34, 196), (46, 208), (52, 196),
-                   (48, 180), (56, 166), (50, 150), (58, 132), (60, 112)]
-            fill(db, pts if side == 1 else mirror(pts), c)
+            tail = [(50, 100), (38, 118), (33, 150), (38, 178), (33, 200), (42, 214), (53, 207), (48, 188), (54, 160),
+                    (56, 130), (58, 108)]
+            fill(db, tail if side == 1 else mirror(tail), c)
             x = 42 if side == 1 else 128
-            for y in (136, 168):
-                stroke(db, [(x, y), (x + 4 * side, y + 6), (x, y + 12)], dk, 0.9)
-    if i == 5:
-        curls(db, 85, 126, 40, 34, 7, c, 18)
-    if i == 5:
-        for k in range(9):
-            x = 54 + k * 8
-            fill(df, ell(x, 96 - 6 * math.sin(k / 8 * math.pi), 7, 7, 10), c)
-        fill(df, [(50, 140), (48, 110), (60, 90), (85, 80), (110, 90), (122, 110), (120, 140), (114, 128), (116, 104),
-                  (85, 100), (56, 104), (56, 128)], c)
-        stroke(df, [(62, 96), (70, 90), (80, 88)], hi, 1.8)
-    else:
-        fill(df, BANGS, c)
-        for p in ([(82, 97), (80, 89), (82, 83)], [(98, 97), (98, 89), (96, 83)], [(112, 101), (112, 94), (108, 87)],
-                  [(66, 98), (64, 93), (67, 88)]):
-            stroke(df, p, dk, 1.0)
-        stroke(df, [(57, 112), (62, 100), (70, 93)], hi, 2.0)
-        stroke(df, [(100, 86), (106, 89)], hi, 1.6)
-    if i == 2:
-        for bx in (57, 113):
-            stroke(df, [(bx - 9, 99), (bx, 104), (bx + 9, 99)], dk, 1.0)
-            part(df, ell(bx, 103.5, 4, 2.6, 10), (255, 130, 180), 0.9)
-            stroke(df, [(bx - 5, 86), (bx - 1, 83)], hi, 1.6)
+            stroke(db, [(x, 130), (x - 2 * side, 156), (x + 1 * side, 182)], dk, 0.8)
+        for bx in (52, 118):
+            bow(df, bx, 102, 0.8, (232, 60, 84), WHITE)
+    if i == 3:
+        fill(db, [(48, 104), (122, 104), (126, 140), (120, 152), (50, 152), (44, 140)], c)
+        for bx in (58, 112):
+            fill(df, ell(bx, 89, 11.5, 11, 14), c)
+            stroke(df, [(bx - 5, 88), (bx, 83.5), (bx + 5, 87), (bx + 1, 92)], dk, 0.8)
     if i == 4:
-        for bx in (56, 114):
-            bow(df, bx, 102, 0.75, (120, 200, 250), WHITE)
+        fill(db, [(46, 100), (124, 100), (131, 130), (129, 152), (118, 159), (52, 159), (41, 152), (39, 130)], c)
+        stroke(db, [(46, 150), (56, 156), (68, 157)], dk, 0.8)
+        stroke(db, [(124, 150), (114, 156), (102, 157)], dk, 0.8)
+    if i == 5:
+        fill(db, ell(85, 114, 37, 34, 16), c)
+        fill(db, [(112, 96), (128, 98), (139, 120), (141, 150), (135, 176), (141, 198), (128, 206), (123, 186),
+                  (127, 160), (123, 130), (114, 112)], c)
+        stroke(db, [(132, 120), (134, 150), (130, 176)], dk, 0.8)
+        part(df, ell(120, 99, 5, 4, 12), (255, 130, 180), 0.9)
+    fringe(df, c, dk, hi, style)
     return finish(bi), finish(fi)
 
 
@@ -540,10 +690,10 @@ def head(i):
         stroke(d, [(64, 92), (86, 94), (114, 91)], (180, 40, 70), 0.8)
         part(d, heart_pts(108, 89, 0.9), WHITE, 0.6)
     if i == 4:
-        for cx in (73, 97):
-            part(d, heart_pts(cx, 121, 2.8), (255, 96, 150), 1.3)
-            dot(d, cx - 4, 117, 1.4, (255, 214, 232))
-        stroke(d, [(81, 118), (85, 116.5), (89, 118)], lw=1.2)
+        for cx in (69, 101):
+            part(d, heart_pts(cx, 124, 3.2), (255, 96, 150), 1.3)
+            dot(d, cx - 4.5, 119.5, 1.5, (255, 214, 232))
+        stroke(d, [(79, 121), (85, 119.5), (91, 121)], lw=1.2)
     if i == 5:
         cols = [(255, 150, 190), (255, 230, 110), WHITE, (190, 170, 255), (255, 150, 190), (255, 230, 110), WHITE]
         for k, col in enumerate(cols):
@@ -552,10 +702,10 @@ def head(i):
             fill(d, ell(x + 3, y + 2, 3, 2, 8), LEAF)
             flower(d, x, y, 5, col, (255, 200, 80))
     if i == 6:
-        for cx in (73, 97):
-            d.ellipse(((cx - 8.5) * S, 112.5 * S, (cx + 8.5) * S, 129.5 * S), outline=LINE, width=round(1.4 * S))
-            d.ellipse(((cx - 7.5) * S, 113.5 * S, (cx + 7.5) * S, 128.5 * S), outline=(240, 120, 170), width=S)
-        stroke(d, [(81.5, 119), (85, 117), (88.5, 119)], lw=1.3)
+        for cx in (69, 101):
+            d.ellipse(((cx - 9.5) * S, 113.5 * S, (cx + 9.5) * S, 134.5 * S), outline=LINE, width=round(1.4 * S))
+            d.ellipse(((cx - 8.5) * S, 114.5 * S, (cx + 8.5) * S, 133.5 * S), outline=(240, 120, 170), width=S)
+        stroke(d, [(78.5, 122), (85, 120), (91.5, 122)], lw=1.3)
     return finish(im) if i else None
 
 
@@ -618,49 +768,57 @@ def swash_title(d, x, y, text, sz):
     d.text((x * S, y * S), text, font=f, anchor="mm", fill=(236, 50, 140))
 
 
-def bg_dress():
-    im = Image.new("RGBA", (W * S, H * S), (255, 214, 230, 255))
+def sparkle4(d, x, y, r, c):
+    pts = [(x, y - r), (x + r * 0.22, y - r * 0.22), (x + r, y), (x + r * 0.22, y + r * 0.22), (x, y + r),
+           (x - r * 0.22, y + r * 0.22), (x - r, y), (x - r * 0.22, y - r * 0.22)]
+    d.polygon([(px * S, py * S) for px, py in pts], fill=c)
+
+
+def arch(x0, x1, top, bottom=320):
+    return [(x0, bottom), (x0, top + 60), (x0 + 6, top + 24), (x0 + 24, top + 6), (85, top), (x1 - 24, top + 6),
+            (x1 - 6, top + 24), (x1, top + 60), (x1, bottom)]
+
+
+def mirror_room(title_text=None):
+    """Dressing room: pink wall, striped curtains, arched mirror, orange stage."""
+    im = Image.new("RGBA", (W * S, H * S), (240, 136, 164, 255))
     d = ImageDraw.Draw(im)
-    for x in range(-10, 190, 34):
-        for y in range(70, 340, 34):
-            dot(d, x + (17 if (y // 34) % 2 else 0), y, 8, (255, 228, 238))
-    for x0, x1 in ((0, 24), (146, 170)):
-        d.rectangle((x0 * S, 0, x1 * S, H * S), fill=(255, 150, 186))
-        for x in range(x0 + 5, x1, 7):
-            stroke(d, [(x, 80), (x + 1, 200), (x, 320)], (232, 104, 146), 1.2)
-    part(d, ell(85, 190, 56, 108, 20), (255, 248, 236), 1.4)
-    part(d, ell(85, 190, 50, 102, 20), (196, 234, 252), 1.0)
-    stroke(d, [(52, 150), (60, 124), (72, 104)], WHITE, 3)
-    stroke(d, [(55, 176), (60, 162)], WHITE, 2)
-    for x, y in ((12, 120), (158, 150), (12, 240), (158, 260)):
-        star(d, x, y, 4, (255, 240, 160), 0.7)
-    part(d, ell(85, 293, 52, 11), (255, 200, 90), 1.3)
-    fill(d, ell(85, 291, 44, 7), (255, 226, 146))
+    part(d, arch(22, 148, 80), (248, 212, 96), 1.4)
+    part(d, arch(26, 144, 85), (252, 244, 214), 1.0)
+    pattern(im, arch(31, 139, 91), (126, 208, 228), lambda td: [
+        td.polygon([((x) * S, 320 * S), ((x + 14) * S, 320 * S), ((x + 104) * S, 60 * S), ((x + 90) * S, 60 * S)],
+                   fill=(190, 236, 244, 150)) for x in (-20, 10)])
+    part(d, arch(31, 139, 91), None, 1.0)
+    for x, y, r in ((44, 140, 4.5), (128, 200, 4), (46, 238, 3), (122, 122, 3), (60, 112, 2.5)):
+        sparkle4(d, x, y, r, WHITE)
+    for x0, x1 in ((0, 20), (150, 170)):
+        for k, x in enumerate(range(x0, x1, 4)):
+            d.rectangle((x * S, 0, (x + 4) * S, H * S), fill=(236, 112, 150) if k % 2 == 0 else (250, 196, 212))
+        edge = x1 if x0 == 0 else x0
+        d.line((edge * S, 0, edge * S, H * S), fill=LINE, width=round(1.2 * S))
+        part(d, ell((x0 + x1) / 2, 86, 11, 5, 14), (226, 96, 138), 1.0)
+    d.rounded_rectangle((0, 294 * S, W * S, H * S + 40), radius=8 * S, fill=(242, 172, 72), outline=LINE,
+                        width=round(1.2 * S))
+    part(d, ell(85, 296, 62, 7, 16), (234, 150, 54), 1.0)
+    if title_text:
+        for x, y, r in ((24, 60, 4), (146, 64, 5), (34, 268, 3), (136, 252, 4)):
+            sparkle4(d, x, y, r, WHITE)
+        title(d, 85, 50, title_text, 30, sw=1.8)
     return down(im)
+
+
+def bg_dress():
+    return mirror_room()
+
+
+def bg_reveal():
+    return mirror_room("so cute!")
 
 
 def swirl(d, x, y, s, c, flip=1):
     pts = [(x + flip * s * math.cos(t) * (1 - t / 12), y + s * math.sin(t) * (1 - t / 12)) for t in
            [k * 0.5 for k in range(14)]]
     stroke(d, pts, c, 1.0)
-
-
-def bg_reveal():
-    im = Image.new("RGBA", (W * S, H * S), (150, 214, 245, 255))
-    d = ImageDraw.Draw(im)
-    for x, y, r in [(10, 90, 26), (160, 150, 30), (24, 250, 22), (150, 300, 24), (90, 20, 18), (60, 175, 14),
-                    (130, 70, 12)]:
-        flower(d, x, y, r, (196, 234, 252), (176, 224, 250), line=False)
-    for x, y, r in [(22, 86, 6), (150, 96, 5), (30, 206, 5), (146, 214, 6)]:
-        star(d, x, y, r, (255, 240, 160))
-    part(d, ell(85, 293, 52, 11), (255, 200, 90), 1.3)
-    fill(d, ell(85, 291, 44, 7), (255, 226, 146))
-    swirl(d, 22, 46, 6, WHITE, 1)
-    swirl(d, 148, 46, 6, WHITE, -1)
-    star(d, 140, 30, 4.5, (255, 240, 160), 0.8)
-    star(d, 30, 62, 3, WHITE, 0.6)
-    title(d, 85, 46, "so cute!", 30, sw=1.8)
-    return down(im)
 
 
 def curtain(frac):
@@ -675,16 +833,17 @@ def curtain(frac):
             stroke(d, [(x, 22), (x + 1.5, 140), (x, 320)], (206, 64, 112), 1.6)
             stroke(d, [(x + 4, 22), (x + 5, 160), (x + 4, 320)], (255, 164, 198), 1.2)
             x += 10
-    d.rectangle((0, 0, W * S, 14 * S), fill=(255, 196, 70))
+    d.rectangle((0, 0, W * S, 14 * S), fill=(242, 172, 72))
     d.line((0, 14 * S, W * S, 14 * S), fill=LINE, width=S)
     for k in range(9):
-        part(d, ell(10 + k * 18.75, 7, 3.6, 3.6, 10), (200, 238, 255), 0.9)
+        part(d, ell(10 + k * 18.75, 7, 3.6, 3.6, 10), (140, 214, 236), 0.9)
+        dot(d, 8.8 + k * 18.75, 5.8, 1.1, WHITE)
     for x in range(0, 170, 14):
         part(d, [(x, 14), (x + 14, 14), (x + 12, 20), (x + 7, 23), (x + 2, 20)], (255, 128, 176), 0.9)
     return down(im)
 
 
-CATS = ["hair", "top", "bottom", "shoes", "head", "bling"]
+CATS = ["skin", "hair", "eyes", "brows", "face", "makeup", "top", "bottom", "shoes", "head", "bling"]
 
 
 def ui_header(cat):
@@ -695,7 +854,7 @@ def ui_header(cat):
     swash_title(d, 85, 9, "dress up!", 15)
     title(d, 85, 26, f"< {cat} >", 13, (150, 40, 90), WHITE, 1.0)
     for k in range(len(CATS)):
-        dot(d, 65 + k * 8, 35, 2, PINK if k == CATS.index(cat) else WHITE)
+        dot(d, 85 - (len(CATS) - 1) * 4 + k * 8, 35, 2, PINK if k == CATS.index(cat) else WHITE)
     return down(im)
 
 
@@ -808,36 +967,62 @@ def home_pill(label, on):
 
 # ---------------------------------------------------------------- build
 def main():
-    base = body()
+    bodies = [body(i) for i in range(len(SKINS))]
+    eye_l = [eyes(c, sh) for c in range(len(EYE_COLORS)) for sh in range(len(EYE_SHAPES))]
+    brw = [brows(i) for i in range(len(BROWS))]
+    mth = [mouth(i) for i in range(len(EXPRS))]
+    mks = [makeup(i) for i in range(len(MAKEUPS))]
     hb, hf = zip(*[hair(i) for i in range(len(HAIRS))])
     tops = [top(i) for i in range(len(TOPS))]
     bots = [bottom(i) for i in range(len(BOTTOMS))]
     shs = [shoes(i) for i in range(len(SHOES))]
     hds = [head(i) for i in range(len(HEADS))]
     bls = [bling(i) for i in range(len(BLINGS))]
+    NS = len(EYE_SHAPES)
 
-    def girl(h, t, b, s, hd=0, bl=0):
+    def girl(sk, h, ey, br, fc, mk, t, b, s, hd=0, bl=0):   # same order as CATS
         g = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        for L in (hb[h], base, bots[b], tops[t], shs[s], hf[h], hds[hd], bls[bl]):
+        for L in (hb[h], bodies[sk], eye_l[ey * NS + EXPR_EYE[fc]], brw[br], mth[fc], mks[mk], bots[b], tops[t],
+                  shs[s], hf[h], hds[hd], bls[bl]):
             if L is not None:
                 g.alpha_composite(L)
         return g
 
+    def face_img(ey=0, br=0, fc=0, mk=0):
+        g = head_layer(SKINS[0][1])
+        for L in (eye_l[ey * NS + EXPR_EYE[fc]], brw[br], mth[fc], mks[mk]):
+            if L is not None:
+                g.alpha_composite(L)
+        return g
+
+    head_only = face_img()
+
     def hair_thumb(i):
-        im, d = canvas()
-        fill(d, HEAD, SKIN)
-        g = finish(im)
+        g = head_only.copy()
         g.alpha_composite(hb[i]); g.alpha_composite(hf[i])
         return thumb(g.crop((28, 66, 142, 245)))
+
+    def makeup_thumb(i):
+        if mks[i] is None:
+            return none_thumb()
+        return thumb(face_img(mk=i).crop((52, 108, 118, 146)))
+
+    def brow_thumb(i):
+        if brw[i] is None:
+            return none_thumb()
+        return thumb(face_img(br=i).crop((58, 104, 112, 132)))
 
     def acc_thumb(img, crop):
         if img is None:
             return none_thumb()
         return thumb(img.crop(crop) if crop else img)
 
-    thumbs = [[hair_thumb(i) for i in range(len(HAIRS))], [thumb(x) for x in tops], [thumb(x) for x in bots],
+    thumbs = [[thumb(b.crop((46, 80, 124, 150))) for b in bodies], [hair_thumb(i) for i in range(len(HAIRS))],
+              [thumb(face_img(ey=c).crop((62, 114, 108, 132))) for c in range(len(EYE_COLORS))],
+              [brow_thumb(i) for i in range(len(BROWS))],
+              [thumb(face_img(fc=i).crop((56, 104, 114, 146))) for i in range(len(EXPRS))],
+              [makeup_thumb(i) for i in range(len(MAKEUPS))], [thumb(x) for x in tops], [thumb(x) for x in bots],
               [thumb(x) for x in shs], [acc_thumb(x, None) for x in hds], [acc_thumb(x, None) for x in bls]]
-
     bgd, bgr, foot, frame, box = bg_dress(), bg_reveal(), ui_footer(), sel_frame(), ui_box()
     arrL, arrR = ui_arrow(False), ui_arrow(True)
 
@@ -856,14 +1041,16 @@ def main():
         s.alpha_composite(foot)
         return s
 
-    panels = [("tops", dress_screen((0, 0, 0, 0, 1, 1), 1, 0)),
-              ("hair", dress_screen((4, 2, 2, 1, 0, 4), 0, 4)),
-              ("head", dress_screen((1, 3, 4, 4, 3, 1), 4, 3))]
-    p = bgd.copy(); p.alpha_composite(girl(3, 4, 1, 0, 2, 5)); p.alpha_composite(curtain(0.7))
+    panels = [("eyes", dress_screen((0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1), 2, 1)),
+              ("brows", dress_screen((1, 4, 4, 3, 4, 1, 2, 2, 1, 0, 4), 3, 3)),
+              ("face", dress_screen((3, 1, 2, 1, 2, 5, 3, 4, 4, 3, 1), 4, 2)),
+              ("makeup", dress_screen((2, 3, 5, 0, 3, 2, 1, 1, 0, 5, 2), 5, 2))]
+    p = bgd.copy(); p.alpha_composite(girl(4, 2, 3, 0, 1, 6, 4, 1, 0, 2, 5)); p.alpha_composite(curtain(0.7))
     panels.append(("curtain closing", p))
-    p = bgr.copy(); p.alpha_composite(girl(3, 4, 1, 0, 2, 5)); p.alpha_composite(curtain(0.1))
+    p = bgr.copy(); p.alpha_composite(girl(4, 2, 3, 0, 1, 6, 4, 1, 0, 2, 5)); p.alpha_composite(curtain(0.1))
     p.alpha_composite(saved_pill()); panels.append(("ta-da reveal", p))
-    for k, o in enumerate([(5, 1, 3, 2, 6, 2), (2, 5, 0, 3, 5, 6), (0, 0, 5, 4, 4, 3)]):
+    for k, o in enumerate([(1, 0, 2, 1, 3, 2, 5, 2, 3, 0, 0), (0, 5, 4, 4, 6, 7, 1, 3, 2, 5, 6),
+                           (3, 3, 6, 5, 5, 4, 0, 5, 4, 4, 3)]):
         p = bgr.copy(); p.alpha_composite(girl(*o)); p.alpha_composite(curtain(0)); panels.append((f"outfit {k + 1}", p))
     hb_img = home_bg()
     for k, lab in enumerate(APP_LABELS):
@@ -884,8 +1071,8 @@ def main():
     sheet.convert("RGB").save(HERE / "preview.png")
 
     # ---- firmware export
-    sp = [("BG_DRESS", bgd, "full"), ("BG_REVEAL", bgr, "full"), ("BODY", base, "trim")]
-    groups = {"HAIR_BACK": hb, "HAIR_FRONT": hf, "TOP": tops, "BOTTOM": bots, "SHOES": shs, "HEAD": hds,
+    sp = [("BG_DRESS", bgd, "full"), ("BG_REVEAL", bgr, "full")]
+    groups = {"BODY": bodies, "EYE": eye_l, "BROW": brw, "MOUTH": mth, "MAKEUP": mks, "HAIR_BACK": hb, "HAIR_FRONT": hf, "TOP": tops, "BOTTOM": bots, "SHOES": shs, "HEAD": hds,
               "BLING": bls}
     for name, group in groups.items():
         for i, img in enumerate(group):
@@ -898,7 +1085,9 @@ def main():
     sp += [("UI_FOOTER", foot, "trim"), ("UI_BOX", box, "box"), ("SEL_FRAME", frame, "box"),
            ("ARROW_L", arrL, "box"), ("ARROW_R", arrR, "box"), ("DRAPE", curtain(1), "trim"),
            ("VALANCE", curtain(0), "trim"), ("SAVED_PILL", saved_pill(), "trim")]
-    extra = [f"static const uint8_t ITEM_COUNT[{len(CATS)}] = {{" + ", ".join(str(len(r)) for r in thumbs) + "};"]
+    extra = [f"static const uint8_t ITEM_COUNT[{len(CATS)}] = {{" + ", ".join(str(len(r)) for r in thumbs) + "};",
+             f"static const int EYE_SHAPES = {NS};",
+             "static const uint8_t EXPR_EYE[] = {" + ", ".join(map(str, EXPR_EYE)) + "};"]
     for name, group in groups.items():
         extra.append(f"static const Sprite *const {name}S[] = {{" +
                      ", ".join(f"&{name}_{i}" for i in range(len(group))) + "};")
@@ -919,7 +1108,8 @@ def main():
           "static const Sprite *const PILL_OFF[] = {" + ", ".join(f"&PILL_OFF_{k}" for k in range(len(APP_LABELS))) + "};"]
     export_header(hp, hx, HERE.parent / "src" / "apps" / "home_art.h")
     import json
-    meta = {"sprites": DEMO, "counts": [len(r) for r in thumbs], "cats": CATS, "apps": APP_LABELS}
+    meta = {"sprites": DEMO, "counts": [len(r) for r in thumbs], "cats": CATS, "apps": APP_LABELS,
+            "eyeShapes": NS, "exprEye": EXPR_EYE}
     (HERE / "demo" / "sprites.js").write_text("window.ART = " + json.dumps(meta) + ";\n")
 
 
