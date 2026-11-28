@@ -60,7 +60,7 @@ After the Hello World screen the deck opens a **home menu** (portrait).
 | Right tap | open app | app-specific |
 | Hold left | — | back to home |
 
-**dress up**: left tap = category (skin, hair, eyes, brows, face, makeup, top,
+**dress up**: left tap = category (skin, hair, eyes, colour, brows, mouth, makeup, top,
 bottom, shoes, head, bling),
 right tap = next item (the picker scrolls), hold right = save the outfit
 (curtain closes and opens on the reveal). The saved outfit is remembered.

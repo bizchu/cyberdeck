@@ -239,14 +239,20 @@ def head_layer(sk):
     return finish(im)
 
 
-def soft_blush(color, strength, rx=5.4, ry=4.6, blur=2.0):
-    """Gradient blush: a solid oval, blurred so it fades out at the edges."""
+def soft_blush(color, strength, rx=4.4, ry=3.4, blur=1.5):
+    """Gradient blush on the cheeks, faded at the edges and clipped to the face so it never spills."""
+    from PIL import ImageChops
     im = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    for cx in (59.5, 110.5):
-        d.ellipse(((cx - rx) * S, (137.5 - ry) * S, (cx + rx) * S, (137.5 + ry) * S),
+    for cx in (63.5, 106.5):
+        d.ellipse(((cx - rx) * S, (137 - ry) * S, (cx + rx) * S, (137 + ry) * S),
                   fill=color + (int(255 * strength),))
-    return im.convert("RGBa").filter(ImageFilter.GaussianBlur(blur * S)).convert("RGBA")  # premultiplied: no dark halo
+    im = im.convert("RGBa").filter(ImageFilter.GaussianBlur(blur * S)).convert("RGBA")  # premultiplied: no dark halo
+    face = Image.new("L", im.size, 0)
+    ImageDraw.Draw(face).polygon(catmull(HEAD), fill=255)
+    face = face.filter(ImageFilter.MinFilter(round(2.5 * S) * 2 + 1))   # stay a little inside the outline
+    im.putalpha(ImageChops.multiply(im.split()[3], face))
+    return im
 
 
 def mix(c1, c2, t):
@@ -258,6 +264,12 @@ EYE_COLORS = [("brown", (150, 92, 60)), ("blue", (64, 136, 226)), ("green", (64,
               ("violet", (148, 98, 222)), ("pink", (236, 98, 160)), ("honey", (214, 150, 44)),
               ("grey", (110, 120, 142))]
 EYE_SHAPES = ["open", "wink", "closed"]
+
+
+def sparkle4(d, x, y, r, c):
+    pts = [(x, y - r), (x + r * 0.22, y - r * 0.22), (x + r, y), (x + r * 0.22, y + r * 0.22), (x, y + r),
+           (x - r * 0.22, y + r * 0.22), (x - r, y), (x - r * 0.22, y - r * 0.22)]
+    d.polygon([(px * S, py * S) for px, py in pts], fill=c)
 
 
 def open_eye(im, d, cx, o, col):
@@ -286,16 +298,41 @@ def open_eye(im, d, cx, o, col):
     ImageDraw.Draw(imask).ellipse((2.0 * S, 0, g.width + 0.6 * S, g.height - 2.0 * S), fill=255)
     g.paste(inner, (0, 0), imask)
     im.paste(g, (x0, y0), mask)
-    dot(d, cx + 2.4, y - 4.2, 1.1, (255, 255, 255))
-    for lx in (-2.2, 2.2):
-        stroke(d, [(cx + lx, y - ry - 0.6), (cx + lx * 1.25, y - ry - 2.6), (cx + lx * 1.05, y - ry - 3.6)], LINE, 1.1)
+    sparkle4(d, cx + 1.6, y - 3.4, 2.6, WHITE)          # star sparkles inside the eye
+    sparkle4(d, cx - 1.8, y + 1.2, 1.3, WHITE)
+    dot(d, cx + 2.9, y + 0.6, 0.75, WHITE)
+    lashes(d, cx, y, rx, ry, o)
+
+
+def lashes(d, cx, y, rx, ry, o):
+    """Fan of long lashes around the top rim, longer toward the outer corner, plus a few lower lashes."""
+    n = 9
+    for k in range(n):
+        u = -1 + 2 * k / (n - 1)                   # -1 inner corner .. 1 outer corner
+        a = math.radians(270 + o * u * 78)
+        bx, by = cx + (rx + 0.9) * math.cos(a), y + (ry + 0.9) * math.sin(a)
+        nx, ny = math.cos(a) / rx, math.sin(a) / ry
+        L = math.hypot(nx, ny)
+        nx, ny = nx / L, ny / L
+        length = 1.4 + 2.4 * ((u + 1) / 2) ** 1.3
+        mx, my = bx + nx * length * 0.55, by + ny * length * 0.55
+        tx, ty = bx + nx * length + o * length * 0.35, by + ny * length - length * 0.15
+        stroke(d, [(bx, by), (mx, my), (tx, ty)], LINE, 0.75)
+    for a_deg, ln in ((40, 1.4), (58, 1.2), (74, 0.9)):
+        a = math.radians(90 - o * (90 - a_deg))
+        bx, by = cx + (rx + 0.8) * math.cos(a), y + (ry + 0.8) * math.sin(a)
+        stroke(d, [(bx, by), (bx + o * ln * 0.7, by + ln)], LINE, 0.6)
 
 
 def closed_eye(d, cx, o):
     y = EYE_Y
-    stroke(d, [(cx - 6.4, y + 1.5), (cx, y - 4), (cx + 6.4, y + 1.5)], LINE, 1.8)
-    for lx in (-2.2, 2.2):
-        stroke(d, [(cx + lx, y - 3.6), (cx + lx * 1.25, y - 5.8), (cx + lx * 1.05, y - 6.8)], LINE, 1.0)
+    fill(d, [(cx - 6.6, y + 1.8), (cx - 3, y - 2.6), (cx + 3, y - 3.2), (cx + 6.8, y + 0.6), (cx + 3, y - 1.2),
+             (cx - 3, y - 0.6)], LINE)
+    for k, lx in enumerate((-3, 0, 3, 5.6)):
+        bx = cx + lx * o
+        by = y - 2.4 + (abs(lx) * 0.25)
+        ln = 1.4 + k * 0.5
+        stroke(d, [(bx, by), (bx + o * ln * 0.5, by - ln)], LINE, 0.7)
 
 
 def eyes(ci, shape):
@@ -335,8 +372,7 @@ def brows(i):
     return down(im)
 
 
-EXPRS = ["smile", "big smile", "wink", "happy", "surprised", "cat", "pout"]
-EXPR_EYE = [0, 0, 1, 2, 0, 0, 0]     # which eye shape each expression uses
+EXPRS = ["smile", "big smile", "tongue", "laugh", "surprised", "cat", "pout"]   # mouth only
 MOUTH_RED, TONGUE = (176, 64, 74), (255, 128, 150)
 
 
@@ -344,9 +380,13 @@ def mouth(i):
     im, d = canvas()
     if i == 0:
         stroke(d, [(82, 137.3), (85, 139.3), (88, 137.3)], (150, 70, 60), 1.0)
-    if i in (1, 3):
+    if i == 1:
         part(d, [(80.8, 136.4), (89.2, 136.4), (88, 139.6), (85, 141.2), (82, 139.6)], MOUTH_RED, 0.8)
         fill(d, ell(85, 140, 2.4, 1.1, 10), TONGUE)
+    if i == 3:
+        part(d, [(79.6, 135.8), (90.4, 135.8), (89.2, 140.4), (85, 142.6), (80.8, 140.4)], MOUTH_RED, 0.8)
+        fill(d, [(80.6, 136.2), (89.4, 136.2), (88.8, 137.6), (81.2, 137.6)], WHITE)
+        fill(d, ell(85, 141, 2.8, 1.3, 10), TONGUE)
     if i == 2:
         stroke(d, [(81.5, 137.2), (85, 139.2), (88.5, 137.2)], (150, 70, 60), 1.0)
         part(d, ell(87, 139.6, 1.6, 1.5, 10), TONGUE, 0.6)
@@ -381,11 +421,11 @@ def makeup(i):
             d.chord(((cx - 7.5) * S, (y - 13.5) * S, (cx + 7.5) * S, (y - 4.5) * S), 180, 360, fill=(206, 170, 255))
             dot(d, cx + 3 * o, y - 11, 0.6, WHITE)
     if i == 2:
-        im = Image.alpha_composite(im, soft_blush((255, 96, 150), 0.95, 7, 4.2, 2.6))
+        im = Image.alpha_composite(im, soft_blush((255, 96, 150), 0.95, 5.2, 3.8, 1.8))
         d = ImageDraw.Draw(im)
-        for cx in (59.5, 110.5):
+        for cx in (63.5, 106.5):
             for dx, dy in ((-3, -1), (2, 1), (0, -2), (3, -2)):
-                dot(d, cx + dx, 137.5 + dy, 0.5, WHITE)
+                dot(d, cx + dx * 0.8, 137 + dy, 0.5, WHITE)
     if i == 3:
         part(d, [(81.6, 137.4), (85, 136.6), (88.4, 137.4), (85, 140.4)], (255, 96, 140), 0.6)
         dot(d, 83.6, 137.7, 0.6, WHITE)
@@ -397,10 +437,10 @@ def makeup(i):
         star(d, 111, 137, 3.4, (255, 220, 90), 0.6)
         part(d, heart_pts(59, 137.5, 0.55), (255, 120, 170), 0.5)
     if i == 6:
-        im = Image.alpha_composite(im, soft_blush((255, 120, 160), 0.6, 6, 3.6))
+        im = Image.alpha_composite(im, soft_blush((255, 120, 160), 0.6, 4.8, 3.4))
         d = ImageDraw.Draw(im)
-        for cx in (59.5, 110.5):
-            part(d, heart_pts(cx, 137.5, 0.85), (255, 120, 160), 0.5)
+        for cx in (63.5, 106.5):
+            part(d, heart_pts(cx, 137, 0.8), (255, 120, 160), 0.5)
     if i == 7:
         pass
     return down(im)
@@ -768,12 +808,6 @@ def swash_title(d, x, y, text, sz):
     d.text((x * S, y * S), text, font=f, anchor="mm", fill=(236, 50, 140))
 
 
-def sparkle4(d, x, y, r, c):
-    pts = [(x, y - r), (x + r * 0.22, y - r * 0.22), (x + r, y), (x + r * 0.22, y + r * 0.22), (x, y + r),
-           (x - r * 0.22, y + r * 0.22), (x - r, y), (x - r * 0.22, y - r * 0.22)]
-    d.polygon([(px * S, py * S) for px, py in pts], fill=c)
-
-
 def arch(x0, x1, top, bottom=320):
     return [(x0, bottom), (x0, top + 60), (x0 + 6, top + 24), (x0 + 24, top + 6), (85, top), (x1 - 24, top + 6),
             (x1 - 6, top + 24), (x1, top + 60), (x1, bottom)]
@@ -843,18 +877,18 @@ def curtain(frac):
     return down(im)
 
 
-CATS = ["skin", "hair", "eyes", "brows", "face", "makeup", "top", "bottom", "shoes", "head", "bling"]
+PICK_Y = 25   # top of the item picker boxes (firmware uses the same value)
+CATS = ["skin", "hair", "eyes", "colour", "brows", "mouth", "makeup", "top", "bottom", "shoes", "head", "bling"]
 
 
 def ui_header(cat):
     im, d = canvas()
-    d.rectangle((0, 0, W * S, 17 * S), fill=PINK)
-    star(d, 40, 8.5, 3.2, (255, 240, 160), 0.6)
-    star(d, 130, 8.5, 3.2, (255, 240, 160), 0.6)
-    swash_title(d, 85, 9, "dress up!", 15)
-    title(d, 85, 26, f"< {cat} >", 13, (150, 40, 90), WHITE, 1.0)
+    d.rounded_rectangle((40 * S, 1 * S, 130 * S, 15 * S), radius=7 * S, fill=WHITE, outline=PINK, width=S)
+    title(d, 85, 8, cat, 12.5, HOTPINK, WHITE, 0.6)
+    star(d, 47, 8, 2.6, (255, 200, 90), 0.5)
+    star(d, 123, 8, 2.6, (255, 200, 90), 0.5)
     for k in range(len(CATS)):
-        dot(d, 85 - (len(CATS) - 1) * 4 + k * 8, 35, 2, PINK if k == CATS.index(cat) else WHITE)
+        dot(d, 85 - (len(CATS) - 1) * 3.5 + k * 7, 19.5, 1.7, PINK if k == CATS.index(cat) else WHITE)
     return down(im)
 
 
@@ -980,17 +1014,17 @@ def main():
     bls = [bling(i) for i in range(len(BLINGS))]
     NS = len(EYE_SHAPES)
 
-    def girl(sk, h, ey, br, fc, mk, t, b, s, hd=0, bl=0):   # same order as CATS
+    def girl(sk, h, es, ec, br, mo, mk, t, b, s, hd=0, bl=0):   # same order as CATS
         g = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        for L in (hb[h], bodies[sk], eye_l[ey * NS + EXPR_EYE[fc]], brw[br], mth[fc], mks[mk], bots[b], tops[t],
+        for L in (hb[h], bodies[sk], eye_l[ec * NS + es], brw[br], mth[mo], mks[mk], bots[b], tops[t],
                   shs[s], hf[h], hds[hd], bls[bl]):
             if L is not None:
                 g.alpha_composite(L)
         return g
 
-    def face_img(ey=0, br=0, fc=0, mk=0):
+    def face_img(ey=0, br=0, fc=0, mk=0, es=0):
         g = head_layer(SKINS[0][1])
-        for L in (eye_l[ey * NS + EXPR_EYE[fc]], brw[br], mth[fc], mks[mk]):
+        for L in (eye_l[ey * NS + es], brw[br], mth[fc], mks[mk]):
             if L is not None:
                 g.alpha_composite(L)
         return g
@@ -1018,9 +1052,10 @@ def main():
         return thumb(img.crop(crop) if crop else img)
 
     thumbs = [[thumb(b.crop((46, 80, 124, 150))) for b in bodies], [hair_thumb(i) for i in range(len(HAIRS))],
-              [thumb(face_img(ey=c).crop((62, 114, 108, 132))) for c in range(len(EYE_COLORS))],
+              [thumb(face_img(es=k).crop((56, 108, 114, 136))) for k in range(len(EYE_SHAPES))],
+              [thumb(face_img(ey=c).crop((56, 108, 114, 136))) for c in range(len(EYE_COLORS))],
               [brow_thumb(i) for i in range(len(BROWS))],
-              [thumb(face_img(fc=i).crop((56, 104, 114, 146))) for i in range(len(EXPRS))],
+              [thumb(face_img(fc=i).crop((72, 128, 98, 146))) for i in range(len(EXPRS))],
               [makeup_thumb(i) for i in range(len(MAKEUPS))], [thumb(x) for x in tops], [thumb(x) for x in bots],
               [thumb(x) for x in shs], [acc_thumb(x, None) for x in hds], [acc_thumb(x, None) for x in bls]]
     bgd, bgr, foot, frame, box = bg_dress(), bg_reveal(), ui_footer(), sel_frame(), ui_box()
@@ -1029,28 +1064,28 @@ def main():
     def dress_screen(outfit, cat, sel):
         s = bgd.copy(); s.alpha_composite(girl(*outfit)); s.alpha_composite(ui_header(CATS[cat]))
         off = max(0, min(sel - 3, len(thumbs[cat]) - 4))
-        for k in range(4):
+        for k in range(min(4, len(thumbs[cat]))):
             x = 6 + k * 40
-            s.alpha_composite(box, (x, 39)); s.alpha_composite(thumbs[cat][off + k], (x + 4, 43))
+            s.alpha_composite(box, (x, PICK_Y)); s.alpha_composite(thumbs[cat][off + k], (x + 4, PICK_Y + 4))
             if off + k == sel:
-                s.alpha_composite(frame, (x, 39))
+                s.alpha_composite(frame, (x, PICK_Y))
         if off > 0:
-            s.alpha_composite(arrL, (0, 52))
+            s.alpha_composite(arrL, (0, PICK_Y + 13))
         if off + 4 < len(thumbs[cat]):
-            s.alpha_composite(arrR, (164, 52))
+            s.alpha_composite(arrR, (164, PICK_Y + 13))
         s.alpha_composite(foot)
         return s
 
-    panels = [("eyes", dress_screen((0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1), 2, 1)),
-              ("brows", dress_screen((1, 4, 4, 3, 4, 1, 2, 2, 1, 0, 4), 3, 3)),
-              ("face", dress_screen((3, 1, 2, 1, 2, 5, 3, 4, 4, 3, 1), 4, 2)),
-              ("makeup", dress_screen((2, 3, 5, 0, 3, 2, 1, 1, 0, 5, 2), 5, 2))]
-    p = bgd.copy(); p.alpha_composite(girl(4, 2, 3, 0, 1, 6, 4, 1, 0, 2, 5)); p.alpha_composite(curtain(0.7))
+    panels = [("eyes", dress_screen((0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1), 2, 1)),
+              ("colour", dress_screen((1, 4, 0, 4, 3, 4, 1, 2, 2, 1, 0, 4), 3, 4)),
+              ("mouth", dress_screen((3, 1, 0, 2, 1, 3, 5, 3, 4, 4, 3, 1), 5, 3)),
+              ("makeup", dress_screen((2, 3, 2, 5, 0, 1, 2, 1, 1, 0, 5, 2), 6, 2))]
+    p = bgd.copy(); p.alpha_composite(girl(4, 2, 0, 3, 0, 1, 6, 4, 1, 0, 2, 5)); p.alpha_composite(curtain(0.7))
     panels.append(("curtain closing", p))
-    p = bgr.copy(); p.alpha_composite(girl(4, 2, 3, 0, 1, 6, 4, 1, 0, 2, 5)); p.alpha_composite(curtain(0.1))
+    p = bgr.copy(); p.alpha_composite(girl(4, 2, 0, 3, 0, 1, 6, 4, 1, 0, 2, 5)); p.alpha_composite(curtain(0.1))
     p.alpha_composite(saved_pill()); panels.append(("ta-da reveal", p))
-    for k, o in enumerate([(1, 0, 2, 1, 3, 2, 5, 2, 3, 0, 0), (0, 5, 4, 4, 6, 7, 1, 3, 2, 5, 6),
-                           (3, 3, 6, 5, 5, 4, 0, 5, 4, 4, 3)]):
+    for k, o in enumerate([(1, 0, 1, 2, 1, 2, 2, 5, 2, 3, 0, 0), (0, 5, 0, 4, 4, 6, 7, 1, 3, 2, 5, 6),
+                           (3, 3, 2, 6, 5, 3, 4, 0, 5, 4, 4, 3)]):
         p = bgr.copy(); p.alpha_composite(girl(*o)); p.alpha_composite(curtain(0)); panels.append((f"outfit {k + 1}", p))
     hb_img = home_bg()
     for k, lab in enumerate(APP_LABELS):
@@ -1087,7 +1122,7 @@ def main():
            ("VALANCE", curtain(0), "trim"), ("SAVED_PILL", saved_pill(), "trim")]
     extra = [f"static const uint8_t ITEM_COUNT[{len(CATS)}] = {{" + ", ".join(str(len(r)) for r in thumbs) + "};",
              f"static const int EYE_SHAPES = {NS};",
-             "static const uint8_t EXPR_EYE[] = {" + ", ".join(map(str, EXPR_EYE)) + "};"]
+             f"static const int PICK_Y = {PICK_Y};"]
     for name, group in groups.items():
         extra.append(f"static const Sprite *const {name}S[] = {{" +
                      ", ".join(f"&{name}_{i}" for i in range(len(group))) + "};")
@@ -1109,7 +1144,7 @@ def main():
     export_header(hp, hx, HERE.parent / "src" / "apps" / "home_art.h")
     import json
     meta = {"sprites": DEMO, "counts": [len(r) for r in thumbs], "cats": CATS, "apps": APP_LABELS,
-            "eyeShapes": NS, "exprEye": EXPR_EYE}
+            "eyeShapes": NS, "pickY": PICK_Y}
     (HERE / "demo" / "sprites.js").write_text("window.ART = " + json.dumps(meta) + ";\n")
 
 

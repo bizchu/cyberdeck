@@ -56,7 +56,7 @@ const blitAt = (n, x, y) => { if (A.sprites[n]) ctx.drawImage(img[n], x, y); };
 // ---- app state (mirrors the firmware)
 let app = 'home', sel = 0, cat = 0, mode = 'dress', modeStart = 0;
 const outfit = A.cats.map(() => 0);   // same order as A.cats
-try { const s = JSON.parse(localStorage.getItem('deck-outfit11')); if (s && s.length === outfit.length) s.forEach((v, i) => outfit[i] = v); } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem('deck-outfit12')); if (s && s.length === outfit.length) s.forEach((v, i) => outfit[i] = v); } catch (e) {}
 const CLOSE = 600, PAUSE = 350, OPEN = 800;
 
 function drawHome() {
@@ -72,8 +72,8 @@ function drawWifi() {
 }
 function girl() {
   const o = Object.fromEntries(A.cats.map((c, i) => [c, outfit[i]]));
-  ['HAIR_BACK_' + o.hair, 'BODY_' + o.skin, 'EYE_' + (o.eyes * A.eyeShapes + A.exprEye[o.face]),
-   'BROW_' + o.brows, 'MOUTH_' + o.face, 'MAKEUP_' + o.makeup, 'BOTTOM_' + o.bottom, 'TOP_' + o.top,
+  ['HAIR_BACK_' + o.hair, 'BODY_' + o.skin, 'EYE_' + (o.colour * A.eyeShapes + o.eyes),
+   'BROW_' + o.brows, 'MOUTH_' + o.mouth, 'MAKEUP_' + o.makeup, 'BOTTOM_' + o.bottom, 'TOP_' + o.top,
    'SHOES_' + o.shoes, 'HAIR_FRONT_' + o.hair, 'HEAD_' + o.head, 'BLING_' + o.bling].forEach(n => blit(n));
 }
 function picker() {
@@ -82,11 +82,11 @@ function picker() {
   const first = Math.max(0, Math.min(s - 3, count - 4));
   for (let k = 0; k < 4 && first + k < count; k++) {
     const x = 6 + k * 40;
-    blitAt('UI_BOX', x, 39); blitAt('THUMB_' + cat + '_' + (first + k), x + 4, 43);
-    if (first + k === s) blitAt('SEL_FRAME', x, 39);
+    blitAt('UI_BOX', x, A.pickY); blitAt('THUMB_' + cat + '_' + (first + k), x + 4, A.pickY + 4);
+    if (first + k === s) blitAt('SEL_FRAME', x, A.pickY);
   }
-  if (first > 0) blitAt('ARROW_L', 0, 52);
-  if (first + 4 < count) blitAt('ARROW_R', 164, 52);
+  if (first > 0) blitAt('ARROW_L', 0, A.pickY + 13);
+  if (first + 4 < count) blitAt('ARROW_R', 164, A.pickY + 13);
   blit('UI_FOOTER');
 }
 function curtain(c) {

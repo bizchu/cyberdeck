@@ -1,5 +1,5 @@
 // Dress-up game. Portrait 170x320.
-//   LEFT tap   = next category (skin, hair, eyes, brows, face, makeup, top, bottom, shoes, head, bling)
+//   LEFT tap   = next category (skin, hair, eyes, colour, brows, mouth, makeup, top, bottom, shoes, head, bling)
 //   RIGHT tap  = next item in that category (the picker scrolls)
 //   hold RIGHT = save the outfit -> curtain closes, opens on the reveal
 // Art comes from art/make_art.py -> src/apps/dressup_art.h
@@ -10,7 +10,7 @@
 #include "dressup_art.h"
 
 namespace {
-enum Cat { SKIN, HAIR, EYE_COLOR, BROW_STYLE, FACE, MAKEUP, TOP, BOTTOM, SHOE, HEAD, BLING, CATEGORIES };  // same order as art CATS
+enum Cat { SKIN, HAIR, EYE_SHAPE, EYE_COLOR, BROW_STYLE, MOUTH, MAKEUP, TOP, BOTTOM, SHOE, HEAD, BLING, CATEGORIES };  // same order as art CATS
 constexpr uint32_t CLOSE_MS = 600, PAUSE_MS = 350, OPEN_MS = 800, FRAME_MS = 30;
 constexpr int VISIBLE = 4;  // picker boxes on screen
 
@@ -26,9 +26,9 @@ bool ready = false;
 void drawGirl() {
   gfx::blit(*HAIR_BACKS[outfit[HAIR]]);
   gfx::blit(*BODYS[outfit[SKIN]]);
-  gfx::blit(*EYES[outfit[EYE_COLOR] * EYE_SHAPES + EXPR_EYE[outfit[FACE]]]);  // expression picks open/wink/closed
+  gfx::blit(*EYES[outfit[EYE_COLOR] * EYE_SHAPES + outfit[EYE_SHAPE]]);  // open / wink / happy, in any colour
   gfx::blit(*BROWS[outfit[BROW_STYLE]]);
-  gfx::blit(*MOUTHS[outfit[FACE]]);
+  gfx::blit(*MOUTHS[outfit[MOUTH]]);
   gfx::blit(*MAKEUPS[outfit[MAKEUP]]);
   gfx::blit(*BOTTOMS[outfit[BOTTOM]]);
   gfx::blit(*TOPS[outfit[TOP]]);
@@ -45,12 +45,12 @@ void drawPicker() {
   const int first = constrain(sel - (VISIBLE - 1), 0, max(0, count - VISIBLE));
   for (int k = 0; k < VISIBLE && first + k < count; ++k) {
     const int x = 6 + k * 40;
-    gfx::blitAt(UI_BOX, x, 39);
-    gfx::blitAt(*THUMBS[category][first + k], x + 4, 43);
-    if (first + k == sel) gfx::blitAt(SEL_FRAME, x, 39);
+    gfx::blitAt(UI_BOX, x, PICK_Y);
+    gfx::blitAt(*THUMBS[category][first + k], x + 4, PICK_Y + 4);
+    if (first + k == sel) gfx::blitAt(SEL_FRAME, x, PICK_Y);
   }
-  if (first > 0) gfx::blitAt(ARROW_L, 0, 52);
-  if (first + VISIBLE < count) gfx::blitAt(ARROW_R, 164, 52);
+  if (first > 0) gfx::blitAt(ARROW_L, 0, PICK_Y + 13);
+  if (first + VISIBLE < count) gfx::blitAt(ARROW_R, 164, PICK_Y + 13);
   gfx::blit(UI_FOOTER);
 }
 
@@ -89,14 +89,14 @@ void setMode(Mode m) {
 void saveOutfit() {
   Preferences p;
   p.begin("dressup", false);
-  p.putBytes("outfit11", outfit, sizeof(outfit));
+  p.putBytes("outfit12", outfit, sizeof(outfit));
   p.end();
 }
 
 void loadOutfit() {
   Preferences p;
   p.begin("dressup", true);
-  if (p.getBytesLength("outfit11") == sizeof(outfit)) p.getBytes("outfit11", outfit, sizeof(outfit));
+  if (p.getBytesLength("outfit12") == sizeof(outfit)) p.getBytes("outfit12", outfit, sizeof(outfit));
   p.end();
   for (int c = 0; c < CATEGORIES; ++c)
     if (outfit[c] >= ITEM_COUNT[c]) outfit[c] = 0;
