@@ -235,7 +235,6 @@ def head_layer(sk):
     im, d = canvas()
     fill(d, HEAD, sk)
     im = Image.alpha_composite(im, soft_blush((255, 170, 170), 0.7))
-    dot(ImageDraw.Draw(im), 85, 133.5, 0.75, LINE)
     return finish(im)
 
 
@@ -813,29 +812,71 @@ def arch(x0, x1, top, bottom=320):
             (x1 - 6, top + 24), (x1, top + 60), (x1, bottom)]
 
 
+CURTAIN_PINK, CURTAIN_DARK, CURTAIN_LIGHT = (246, 168, 200), (222, 112, 156), (255, 214, 230)
+GOLD, GOLD_DARK = (214, 168, 80), (140, 96, 44)
+
+
+def drape(d, pts, folds):
+    """A soft pink curtain panel with fold lines."""
+    fill(d, pts, CURTAIN_PINK)
+    for f in folds:
+        stroke(d, f, CURTAIN_DARK, 1.4)
+        stroke(d, [(x + 2.2, y) for x, y in f], CURTAIN_LIGHT, 1.0)
+    part(d, pts, None, 1.0)
+
+
+def valance(d):
+    """Swagged drapes across the top with trims, rosettes and bead strings with little flowers."""
+    for x0, x1 in ((-4, 85), (85, 174)):
+        mid = (x0 + x1) / 2
+        part(d, [(x0, 0), (x1, 0), (x1, 18), (mid, 40), (x0, 18)], CURTAIN_PINK, 1.0)          # pink swag
+        stroke(d, [(x0 + 2, 22), (mid, 44), (x1 - 2, 22)], (210, 232, 160), 2.6)              # green trim
+        stroke(d, [(x0 + 3, 26), (mid, 48.5), (x1 - 3, 26)], (252, 216, 140), 2.2)            # yellow trim
+        stroke(d, [(x0 + 4, 12), (mid, 32), (x1 - 4, 12)], CURTAIN_DARK, 1.0)                 # swag fold
+        for k in range(7):                                                                    # bead strings
+            t = (k + 0.5) / 7
+            bx = x0 + (x1 - x0) * t
+            by = 26 + 22 * math.sin(t * math.pi) + 2
+            ln = 6 + 4 * math.sin(t * math.pi)
+            for b in range(3):
+                dot(d, bx, by + 2 + b * 2.2, 0.7, WHITE)
+            flower(d, bx, by + 4 + ln, 2.4, (255, 140, 180), (255, 220, 120))
+    for x in (6, 85, 164):                                                                    # rosettes
+        flower(d, x, 16, 6, (240, 96, 150), (255, 214, 90))
+
+
 def mirror_room(title_text=None, sparkles=False):
-    """Dressing room: pink wall, striped curtains, arched mirror, orange stage."""
-    im = Image.new("RGBA", (W * S, H * S), (240, 136, 164, 255))
+    """Dressing room: draped pink curtains, swag valance, ornate gold mirror, round rug."""
+    im = Image.new("RGBA", (W * S, H * S), (252, 232, 238, 255))
     d = ImageDraw.Draw(im)
-    part(d, arch(22, 148, 80), (248, 212, 96), 1.4)
-    part(d, arch(26, 144, 85), (252, 244, 214), 1.0)
-    pattern(im, arch(31, 139, 91), (126, 208, 228), lambda td: [
-        td.polygon([((x) * S, 320 * S), ((x + 14) * S, 320 * S), ((x + 104) * S, 60 * S), ((x + 90) * S, 60 * S)],
-                   fill=(190, 236, 244, 150)) for x in (-20, 10)])
-    part(d, arch(31, 139, 91), None, 1.0)
-    for x, y, r in ((44, 140, 4.5), (128, 200, 4), (46, 238, 3), (122, 122, 3), (60, 112, 2.5)):
-        sparkle4(d, x, y, r, WHITE)
-    for x0, x1 in ((0, 20), (150, 170)):
-        for k, x in enumerate(range(x0, x1, 4)):
-            d.rectangle((x * S, 0, (x + 4) * S, H * S), fill=(236, 112, 150) if k % 2 == 0 else (250, 196, 212))
-        edge = x1 if x0 == 0 else x0
-        d.line((edge * S, 0, edge * S, H * S), fill=LINE, width=round(1.2 * S))
-        part(d, ell((x0 + x1) / 2, 86, 11, 5, 14), (226, 96, 138), 1.0)
-    d.rounded_rectangle((0, 294 * S, W * S, H * S + 40), radius=8 * S, fill=(242, 172, 72), outline=LINE,
-                        width=round(1.2 * S))
-    part(d, ell(85, 296, 62, 7, 16), (234, 150, 54), 1.0)
+    for y in range(40, 320, 18):                                    # faint wallpaper stripes
+        d.rectangle((0, y * S, W * S, (y + 8) * S), fill=(250, 222, 232))
+    part(d, arch(22, 148, 66), GOLD, 1.4)                           # ornate gold frame
+    part(d, arch(26, 144, 70.5), GOLD_DARK, 0.8)
+    for k in range(13):                                             # little beads on the frame
+        t = k / 12
+        a = math.pi + t * math.pi
+        dot(d, 85 + 61 * math.cos(a), 94 + 30 * math.sin(a), 0.9, (255, 236, 170))
+    glass = arch(30, 140, 75)
+    pattern(im, glass, (230, 232, 238), lambda td: (
+        [td.rectangle((0, y * S, W * S, (y + 1) * S), fill=(214, 216, 226, int(160 * y / 320))) for y in range(60, 320)],
+        [td.polygon([(x * S, 320 * S), ((x + 16) * S, 320 * S), ((x + 110) * S, 50 * S), ((x + 94) * S, 50 * S)],
+                    fill=(255, 255, 255, 150)) for x in (-30, 4)],
+        td.line((30 * S, 250 * S, 140 * S, 250 * S), fill=(204, 206, 216, 255), width=S)))
+    part(d, glass, None, 1.0)
+    part(d, ell(85, 300, 68, 15, 18), (226, 212, 168), 1.2)          # round patterned rug
+    part(d, ell(85, 300, 56, 11, 16), (236, 226, 190), 0.8)
+    part(d, ell(85, 300, 36, 7, 14), (214, 192, 130), 0.8)
+    for k in range(16):
+        a = 2 * math.pi * k / 16
+        dot(d, 85 + 46 * math.cos(a), 300 + 9 * math.sin(a), 0.9, (196, 160, 96))
+    drape(d, [(-4, 0), (30, 0), (26, 50), (16, 110), (22, 170), (14, 240), (26, 324), (-4, 324)],
+          [[(8, 10), (6, 120), (9, 320)], [(18, 30), (12, 140), (17, 320)]])
+    drape(d, mirror([(-4, 0), (30, 0), (26, 50), (16, 110), (22, 170), (14, 240), (26, 324), (-4, 324)]),
+          [[(162, 10), (164, 120), (161, 320)], [(152, 30), (158, 140), (153, 320)]])
+    valance(d)
     if sparkles or title_text:
-        for x, y, r in ((24, 60, 4), (146, 64, 5), (34, 268, 3), (136, 252, 4), (60, 50, 3), (112, 44, 3.5)):
+        for x, y, r in ((44, 96, 3.5), (128, 104, 4), (40, 250, 3), (132, 236, 3.5), (60, 80, 2.5), (114, 84, 2.5)):
             sparkle4(d, x, y, r, WHITE)
     if title_text:
         title(d, 85, 50, title_text, 30, sw=1.8)
@@ -850,47 +891,85 @@ def bg_reveal():
     return mirror_room(sparkles=True)
 
 
-def swirl(d, x, y, s, c, flip=1):
-    pts = [(x + flip * s * math.cos(t) * (1 - t / 12), y + s * math.sin(t) * (1 - t / 12)) for t in
-           [k * 0.5 for k in range(14)]]
-    stroke(d, pts, c, 1.0)
-
-
 def curtain(frac):
+    """Closing curtains: two soft pink panels that slide in under the swag valance."""
     im, d = canvas()
     w = 85 * frac
-    for x0, x1 in ((0, w), (170 - w, 170)):
+    for x0, x1, sd in ((0, w, 1), (170 - w, 170, -1)):
         if x1 - x0 < 1:
             continue
-        d.rectangle((x0 * S, 20 * S, x1 * S, H * S), fill=(240, 104, 150))
-        x = x0 + 4
+        d.rectangle((x0 * S, 0, x1 * S, H * S), fill=CURTAIN_PINK)
+        x = x0 + 3
         while x < x1:
-            stroke(d, [(x, 22), (x + 1.5, 140), (x, 320)], (206, 64, 112), 1.6)
-            stroke(d, [(x + 4, 22), (x + 5, 160), (x + 4, 320)], (255, 164, 198), 1.2)
-            x += 10
-    d.rectangle((0, 0, W * S, 14 * S), fill=(242, 172, 72))
-    d.line((0, 14 * S, W * S, 14 * S), fill=LINE, width=S)
-    for k in range(9):
-        part(d, ell(10 + k * 18.75, 7, 3.6, 3.6, 10), (140, 214, 236), 0.9)
-        dot(d, 8.8 + k * 18.75, 5.8, 1.1, WHITE)
-    for x in range(0, 170, 14):
-        part(d, [(x, 14), (x + 14, 14), (x + 12, 20), (x + 7, 23), (x + 2, 20)], (255, 128, 176), 0.9)
+            stroke(d, [(x, 0), (x + 1.5, 160), (x, 320)], CURTAIN_DARK, 1.4)
+            stroke(d, [(x + 3, 0), (x + 4.5, 160), (x + 3, 320)], CURTAIN_LIGHT, 1.0)
+            x += 9
+        edge = x1 if sd == 1 else x0
+        d.line((edge * S, 0, edge * S, H * S), fill=LINE, width=S)
+    valance(d)
     return down(im)
 
 
 PICK_Y = 25   # top of the item picker boxes (firmware uses the same value)
+LABEL_ORDER = ["skin", "hair", "eyes", "colour", "brows", "mouth", "makeup", "top", "bottom", "shoes", "head",
+               "bling", "outfit saved!", "my cyber deck", "dress up", "wi-fi"]
+_LABELS = {}
+
+
+def label(name, scale=1.0):
+    """Your Hatter labels from Canva (art/labels/hatter-sheet.png), cut out one by one."""
+    if not _LABELS:
+        sheet = Image.open(HERE / "labels" / "hatter-sheet.png").convert("RGBA")
+        a = sheet.split()[3]
+        rows = [any(a.getpixel((x, y)) > 20 for x in range(sheet.width)) for y in range(sheet.height)]
+        bands, y = [], 0
+        while y < sheet.height:
+            if rows[y]:
+                y0 = y
+                while y < sheet.height and rows[y]:
+                    y += 1
+                bands.append((y0, y))
+            y += 1
+        for nm, (y0, y1) in zip(LABEL_ORDER, bands):
+            band = sheet.crop((0, y0, sheet.width, y1))
+            band = band.crop(band.getbbox())
+            px = band.load()
+            for yy in range(band.height):
+                for xx in range(band.width):
+                    r, g, b, a = px[xx, yy]
+                    if a:
+                        t = max(0.0, min(1.0, ((r + g + b) / 3 - 150) / 90))
+                        px[xx, yy] = mix((150, 20, 84), (236, 52, 140), t) + (a,)
+            pad = Image.new("RGBA", (band.width + 4, band.height + 4), (0, 0, 0, 0))
+            pad.alpha_composite(band, (2, 2))
+            ring = pad.split()[3].point(lambda v: 255 if v > 40 else 0).filter(ImageFilter.MaxFilter(3))
+            out = Image.new("RGBA", pad.size, (255, 255, 255, 0))
+            out.putalpha(ring)
+            out.alpha_composite(pad)
+            _LABELS[nm] = out
+    im = _LABELS[name]
+    if scale != 1.0:
+        im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
+    return im
+
+
+def put(base, im, cx, cy):
+    base.alpha_composite(im, (round(cx - im.width / 2), round(cy - im.height / 2)))
+
+
 CATS = ["skin", "hair", "eyes", "colour", "brows", "mouth", "makeup", "top", "bottom", "shoes", "head", "bling"]
 
 
 def ui_header(cat):
     im, d = canvas()
     d.rounded_rectangle((40 * S, 1 * S, 130 * S, 15 * S), radius=7 * S, fill=WHITE, outline=PINK, width=S)
-    title(d, 85, 8, cat, 12.5, HOTPINK, WHITE, 0.6)
     star(d, 47, 8, 2.6, (255, 200, 90), 0.5)
     star(d, 123, 8, 2.6, (255, 200, 90), 0.5)
     for k in range(len(CATS)):
         dot(d, 85 - (len(CATS) - 1) * 3.5 + k * 7, 19.5, 1.7, PINK if k == CATS.index(cat) else WHITE)
-    return down(im)
+    im = down(im)
+    put(im, label(cat), 85, 8.5)
+    return im
 
 
 def ui_box():
@@ -923,8 +1002,9 @@ def sel_frame():
 def saved_pill():
     im, d = canvas()
     d.rounded_rectangle((35 * S, 68 * S, 135 * S, 87 * S), radius=9 * S, fill=WHITE, outline=HOTPINK, width=S)
-    d.text((85 * S, 77.5 * S), "outfit saved!", font=font(13), anchor="mm", fill=HOTPINK)
-    return down(im)
+    im = down(im)
+    put(im, label("outfit saved!"), 85, 77.5)
+    return im
 
 
 def none_thumb():
@@ -971,32 +1051,26 @@ def home_bg():
         d.rectangle((0, y * S, W * S, (y + h) * S), fill=STRIPES[k % len(STRIPES)])
         y += h
         k += 1
-    swash(d, 85, 30, "my cyber", 30)
-    swash(d, 88, 66, "deck", 36)
-    for x, yy in ((50, 21), (54, 26), (44, 27)):              # little white stars on the letters
-        star(d, x, yy, 1.9, WHITE, 0, line=False)
-    star(d, 70, 57, 2.4, WHITE, 0, line=False)
-    star(d, 75, 63, 1.6, WHITE, 0, line=False)
     for x, yy, r in ((14, 18, 6), (156, 14, 5), (150, 52, 7), (20, 66, 4.5), (160, 86, 3.5), (8, 44, 3)):
         pink_star(d, x, yy, r)
     for x, yy, r in ((22, 292, 5), (148, 282, 6), (86, 296, 3.5), (12, 240, 3), (160, 230, 4)):
         pink_star(d, x, yy, r)
-    return down(im)
+    im = down(im)
+    put(im, label("my cyber deck", 1.45), 85, 48)
+    return im
 
 
-def home_pill(label, on):
+def home_pill(text, on):
     im, d = canvas()
-    d.rounded_rectangle((12 * S, 2 * S, 158 * S, 38 * S), radius=18 * S, fill=MAGENTA if on else WHITE,
-                        outline=MAG_DARK, width=round(1.4 * S))
-    d.rounded_rectangle((15 * S, 5 * S, 155 * S, 35 * S), radius=15 * S, outline=WHITE if on else (255, 182, 214),
-                        width=round(1.0 * S))
+    d.rounded_rectangle((12 * S, 2 * S, 158 * S, 38 * S), radius=18 * S, fill=(255, 236, 244) if on else WHITE,
+                        outline=MAGENTA if on else (244, 192, 209), width=round((2.2 if on else 1.2) * S))
     if on:
-        swash(d, 85, 19.5, label, 19, WHITE, MAGENTA, MAG_DARK)
-        star(d, 28, 20, 4.5, WHITE, 0, line=False)
-        star(d, 142, 20, 4.5, WHITE, 0, line=False)
-    else:
-        swash(d, 85, 19.5, label, 19)
-    return im.crop((0, 0, W * S, 40 * S)).resize((W, 40), Image.LANCZOS)
+        star(d, 28, 20, 4.5, (255, 200, 90), 0.6)
+        star(d, 142, 20, 4.5, (255, 200, 90), 0.6)
+    out = im.crop((0, 0, W * S, 40 * S)).resize((W, 40), Image.LANCZOS)
+    put(out, label(text, 1.3), 85, 20)
+    return out
+
 
 
 # ---------------------------------------------------------------- build
