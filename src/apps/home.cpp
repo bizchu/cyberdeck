@@ -1,56 +1,52 @@
 // Home menu: LEFT tap = move, RIGHT tap = open. Portrait 170x320.
+// Pill art for each app comes from art/make_art.py (APP_LABELS). Apps without art
+// get a plain pill with the built-in font.
 #include "../app.h"
+#include "../gfx.h"
+#include "home_art.h"
 
 namespace {
 int selected = 0;
+bool ready = false;
 
-uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) { return display->color565(r, g, b); }
+int pillY(int i) { return 80 + i * 48; }
 
-void centered(const char *text, uint8_t size, int y, uint16_t color) {
-  display->setTextSize(size);
-  display->setTextColor(color);
-  const int w = strlen(text) * 6 * size;
-  display->setCursor((display->width() - w) / 2, y);
-  display->print(text);
-}
-
-void drawItem(int i) {
-  const int y = 70 + i * 46;
-  const bool on = i == selected;
-  const uint16_t pink = rgb(240, 92, 150);
-  display->fillRoundRect(12, y, 146, 36, 10, on ? pink : WHITE);
-  display->drawRoundRect(12, y, 146, 36, 10, rgb(92, 38, 72));
-  centered(APPS[i]->name, 2, y + 11, on ? WHITE : pink);
-}
-
-void drawAll() {
-  display->fillScreen(rgb(255, 214, 232));
-  display->fillRect(0, 0, 170, 40, rgb(240, 92, 150));
-  centered("my cyber", 2, 6, WHITE);
-  centered("deck", 2, 22, WHITE);
-  for (int i = 0; i < APP_COUNT; ++i) drawItem(i);
-  display->fillRect(0, 296, 170, 24, rgb(240, 92, 150));
-  centered("L: move   R: open", 1, 300, WHITE);
-  centered("hold L anywhere = home", 1, 310, WHITE);
+void render() {
+  gfx::blit(HOME_BG);
+  for (int i = 0; i < APP_COUNT && i < HOME_PILL_COUNT; ++i)
+    gfx::blitAt(i == selected ? *PILL_ON[i] : *PILL_OFF[i], 0, pillY(i));
+  gfx::push();
+  for (int i = HOME_PILL_COUNT; i < APP_COUNT; ++i) {  // fallback for apps without pill art
+    const bool on = i == selected;
+    const uint16_t pink = display->color565(240, 92, 150);
+    display->fillRoundRect(12, pillY(i), 146, 36, 12, on ? pink : WHITE);
+    display->setTextSize(2);
+    display->setTextColor(on ? WHITE : pink);
+    display->setCursor(85 - strlen(APPS[i]->name) * 6, pillY(i) + 11);
+    display->print(APPS[i]->name);
+  }
 }
 
 void enter() {
   display->setRotation(0);
-  drawAll();
+  ready = gfx::begin();
+  if (ready) render();
 }
 
 void update(Btn b) {
+  if (!ready) return;
   if (b == Btn::LeftTap) {
-    const int old = selected;
     selected = (selected + 1) % APP_COUNT;
-    drawItem(old);
-    drawItem(selected);
+    render();
   } else if (b == Btn::RightTap) {
     openApp(selected);
   }
 }
 
-void leave() {}
+void leave() {
+  gfx::end();
+  ready = false;
+}
 }  // namespace
 
 extern const App HOME_APP = {"home", enter, update, leave};

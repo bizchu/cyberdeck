@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cyber Deck Demo</title>
+<style>
+  :root { --bg: #fff0f6; --ink: #5a2a3a; --pink: #f05c96; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #2a1820; --ink: #ffd6e6; --card: #3a2430; } }
+  :root[data-theme="dark"] { --bg: #2a1820; --ink: #ffd6e6; --card: #3a2430; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif;
+         display: flex; flex-direction: column; align-items: center; padding: 20px 16px; gap: 16px; }
+  .deck { background: #1d1b22; border-radius: 22px; padding: 18px 16px 16px; display: flex; flex-direction: column;
+          align-items: center; gap: 14px; box-shadow: 0 6px 0 #0d0c10; }
+  canvas { width: 340px; height: 640px; max-width: calc(100vw - 64px); height: auto; aspect-ratio: 170 / 320;
+           image-rendering: auto; border-radius: 4px; background: #000; display: block; }
+  .btns { display: flex; gap: 70px; }
+  .btn { width: 54px; height: 54px; border-radius: 50%; border: 3px solid #555; background: #2c2a33; color: #ddd;
+         font: 700 15px system-ui; cursor: pointer; user-select: none; touch-action: none; }
+  .btn:active, .btn.down { background: var(--pink); color: #fff; border-color: #fff; }
+  .help { background: var(--card); border-radius: 12px; padding: 12px 16px; max-width: 380px; }
+  .help b { color: var(--pink); }
+  kbd { background: var(--bg); border-radius: 4px; padding: 0 5px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="deck">
+  <canvas id="screen" width="170" height="320"></canvas>
+  <div class="btns">
+    <button class="btn" id="L" aria-label="Left button">L</button>
+    <button class="btn" id="R" aria-label="Right button">R</button>
+  </div>
+</div>
+<div class="help">
+  <b>Tap</b> a button for a short press, <b>hold</b> it for a long press, just like the real deck.
+  Keyboard: <kbd>←</kbd> = L, <kbd>→</kbd> = R (hold the key for a long press).<br>
+  Home: L moves, R opens. Dress up: L = category, R = next item, hold R = save. Hold L = back home.
+</div>
+<script src="sprites.js"></script>
+<script>
+const A = window.ART, ctx = document.getElementById('screen').getContext('2d');
+const img = {};
+let pending = 0;
+for (const [name, pos] of Object.entries(A.sprites)) {
+  if (!pos) continue;
+  pending++;
+  const im = new Image();
+  im.onload = () => { if (--pending === 0) start(); };
+  im.src = 'assets/' + name + '.png';
+  img[name] = im;
+}
+const blit = (n, dx = 0, dy = 0) => { const p = A.sprites[n]; if (p) ctx.drawImage(img[n], p[0] + dx, p[1] + dy); };
+const blitAt = (n, x, y) => { if (A.sprites[n]) ctx.drawImage(img[n], x, y); };
+
+// ---- app state (mirrors the firmware)
+let app = 'home', sel = 0, cat = 0, mode = 'dress', modeStart = 0;
+const outfit = [0, 0, 0, 0, 0, 0];
+try { const s = JSON.parse(localStorage.getItem('deck-outfit')); if (s && s.length === 6) s.forEach((v, i) => outfit[i] = v); } catch (e) {}
+const CLOSE = 600, PAUSE = 350, OPEN = 800;
+
+function drawHome() {
+  blit('HOME_BG');
+  A.apps.forEach((_, i) => blitAt((i === sel ? 'PILL_ON_' : 'PILL_OFF_') + i, 0, 80 + i * 48));
+}
+function drawWifi() {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 170, 320);
+  ctx.fillStyle = '#82eba0'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center';
+  ctx.fillText('Wi-Fi Connected', 85, 140);
+  ctx.fillStyle = '#fff'; ctx.font = '11px monospace'; ctx.fillText('(landscape on the', 85, 170);
+  ctx.fillText('real deck)', 85, 184); ctx.fillText('hold L = home', 85, 214);
+}
+function girl() {
+  const o = outfit;
+  ['HAIR_BACK_' + o[0], 'BODY', 'BOTTOM_' + o[2], 'TOP_' + o[1], 'SHOES_' + o[3], 'HAIR_FRONT_' + o[0],
+   'HEAD_' + o[4], 'BLING_' + o[5]].forEach(n => blit(n));
+}
+function picker() {
+  blit('HEADER_' + cat);
+  const count = A.counts[cat], s = outfit[cat];
+  const first = Math.max(0, Math.min(s - 3, count - 4));
+  for (let k = 0; k < 4 && first + k < count; k++) {
+    const x = 6 + k * 40;
+    blitAt('UI_BOX', x, 39); blitAt('THUMB_' + cat + '_' + (first + k), x + 4, 43);
+    if (first + k === s) blitAt('SEL_FRAME', x, 39);
+  }
+  if (first > 0) blitAt('ARROW_L', 0, 52);
+  if (first + 4 < count) blitAt('ARROW_R', 164, 52);
+  blit('UI_FOOTER');
+}
+function curtain(c) {
+  const w = Math.max(0, Math.min(85, Math.floor(85 * c)));
+  if (w > 0) {
+    const d = img.DRAPE, p = A.sprites.DRAPE;
+    ctx.drawImage(d, 85 - w - p[0], 0, w, d.height, 0, p[1], w, d.height);
+    ctx.drawImage(d, 85 - p[0], 0, w, d.height, 170 - w, p[1], w, d.height);
+  }
+  blit('VALANCE');
+}
+function drawDress() {
+  const age = performance.now() - modeStart;
+  if (mode === 'closing' && age >= CLOSE) setMode('pause');
+  else if (mode === 'pause' && age >= PAUSE) setMode('opening');
+  else if (mode === 'opening' && age >= OPEN) setMode('reveal');
+  const a2 = performance.now() - modeStart;
+  blit(mode === 'opening' || mode === 'reveal' ? 'BG_REVEAL' : 'BG_DRESS');
+  girl();
+  if (mode === 'dress') picker();
+  if (mode === 'closing') curtain(Math.min(1, a2 / CLOSE));
+  if (mode === 'pause') curtain(1);
+  if (mode === 'opening') curtain(1 - Math.min(1, a2 / OPEN));
+  if (mode === 'reveal') { curtain(0); blit('SAVED_PILL'); }
+}
+function setMode(m) { mode = m; modeStart = performance.now(); }
+
+var press = function (b) {   // b: 'LT', 'RT', 'LH', 'RH'
+  if (b === 'LH' && app !== 'home') { app = 'home'; return; }
+  if (app === 'home') {
+    if (b === 'LT') sel = (sel + 1) % A.apps.length;
+    if (b === 'RT') { app = A.apps[sel] === 'dress up' ? 'dress' : 'wifi'; cat = 0; setMode('dress'); }
+  } else if (app === 'dress') {
+    if (mode === 'dress') {
+      if (b === 'LT') cat = (cat + 1) % A.cats.length;
+      if (b === 'RT') outfit[cat] = (outfit[cat] + 1) % A.counts[cat];
+      if (b === 'RH') {
+        try { localStorage.setItem('deck-outfit', JSON.stringify(outfit)); } catch (e) {}
+        setMode('closing');
+      }
+    } else if (mode === 'reveal' && (b === 'LT' || b === 'RT')) setMode('dress');
+  }
+}
+
+// ---- buttons: tap on release, hold after 700 ms (same as firmware)
+const HOLD = 700;
+function wire(id, key) {
+  const el = document.getElementById(id);
+  let t = null, fired = false, isDown = false;
+  const down = () => { if (isDown) return; isDown = true; fired = false; el.classList.add('down');
+    t = setTimeout(() => { fired = true; press(id + 'H'); }, HOLD); };
+  const up = () => { if (!isDown) return; isDown = false; el.classList.remove('down'); clearTimeout(t);
+    if (!fired) press(id + 'T'); };
+  el.addEventListener('pointerdown', e => { e.preventDefault(); down(); });
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointerleave', up);
+  addEventListener('keydown', e => { if (e.key === key) { e.preventDefault(); down(); } });
+  addEventListener('keyup', e => { if (e.key === key) up(); });
+}
+wire('L', 'ArrowLeft'); wire('R', 'ArrowRight');
+
+function draw() {
+  if (app === 'home') drawHome(); else if (app === 'dress') drawDress(); else drawWifi();
+}
+const pressRaw = press;
+press = b => { pressRaw(b); draw(); };
+function start() { draw(); setInterval(draw, 30); }
+</script>
+</body>
+</html>
